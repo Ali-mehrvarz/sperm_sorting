@@ -355,6 +355,12 @@ class TrackingConfig(_Base):
     low_score_threshold: float = 0.15
     #: IoU below which an association is refused.
     match_iou_threshold: float = 0.20
+    #: Boxes smaller than this (px, per side) are enlarged about their centre
+    #: for *association only*. IoU between consecutive detections of a small,
+    #: fast object is ~0 (an 8x5 px head moving 6 px/frame), so without this
+    #: every frame spawns a new track. Stored boxes, crops and kinematics are
+    #: unchanged. 0 disables. Has no effect on heads already larger than it.
+    association_min_box_px: float = 24.0
     #: Second-pass IoU, deliberately looser.
     second_match_iou_threshold: float = 0.35
     #: Frames a confirmed track may go unmatched before removal. At 160 FPS,
@@ -415,6 +421,20 @@ class FlowCorrectionConfig(_Base):
     robust_min_tracks: int = 8
     #: Exponential smoothing factor for the running flow estimate.
     robust_smoothing: float = 0.15
+    #: Robust mode: how long the last good estimate may be reused on frames
+    #: with fewer than ``robust_min_tracks`` tracers. Bulk flow changes on the
+    #: timescale of seconds; without this hold-over every track that happens
+    #: to finish on a sparse frame (and every track finalised at shutdown) is
+    #: graded UNDETERMINED even though a valid estimate exists.
+    robust_max_stale_s: float = 1.0
+    #: Robust mode: each tracer's velocity is its net displacement over this
+    #: much of its recent observed history, not a two-frame difference. With
+    #: ~1 px of detector jitter a two-frame velocity carries ~fps px/s of noise
+    #: (60 px/s at 60 FPS, more than the bulk flow itself), and picking the
+    #: *slowest* quantile of noisy samples systematically under-estimates the
+    #: flow: on stage4 vid-000003 it came out at ~55% of the truth and every
+    #: drifting immotile cell was graded slowly progressive.
+    robust_velocity_window_s: float = 0.25
 
     @model_validator(mode="after")
     def _check_mode(self) -> FlowCorrectionConfig:
@@ -470,7 +490,16 @@ class MotilityThresholds(_Base):
     #: LIN floor is *stricter* than WHO and is this implementation's choice,
     #: not a WHO criterion. It exists to exclude cells that are fast but
     #: circling tightly. Set to 0.0 to follow WHO's wording literally.
-    min_lin_for_progressive: float = 0.35
+    min_lin_for_progressive: float = 0.0
+    #: Straightness floor (STR = VSL / VAP) for progressive grades. STR is the
+    #: CASA measure of "is the cell going somewhere": it is computed against
+    #: the smoothed average path, so the normal lateral head displacement
+    #: (ALH) and the frame rate do not drag it down the way they drag LIN
+    #: (= VSL / VCL). A LIN floor of 0.35 demoted 23 of 28 slowly progressive
+    #: and 5 of 27 rapidly progressive cells on the stage4 synthetic set
+    #: (60 FPS, ALH ~3 um), and would demote more at 160 FPS where VCL rises.
+    #: Set to 0.0 to disable.
+    min_str_for_progressive: float = 0.5
     #: Temperature the sample was actually held at. WHO section 2.4.6 requires
     #: 37 C because velocity is temperature-dependent; a run at any other
     #: temperature is flagged in the audit log as non-WHO-comparable.

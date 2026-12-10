@@ -134,6 +134,14 @@ class Pipeline:
         width = roi[2] if roi else (frame_width or cfg.acquisition.synthetic.width)
         height = roi[3] if roi else (frame_height or cfg.acquisition.synthetic.height)
         self.gate = CountingGate(cfg.shots.gate, width, height)
+        # Without an ROI or explicit size the gate above was placed using the
+        # *synthetic* source's width (1920 px by default). For a replayed video
+        # or a camera with a different size that puts the gate line outside
+        # the frame, so no track is ever counted and no shot is ever decided.
+        # Re-place it from the first real frame instead.
+        self._gate_size_known = roi is not None or (
+            frame_width is not None and frame_height is not None
+        )
         self.shots = ShotManager(cfg.shots, cfg.morphology.deadline_ms / 1000.0)
 
         # Frames must outlive the moment they are processed, because best-frame
@@ -178,6 +186,8 @@ class Pipeline:
             return result
         packet = gated
         self.last_frame = packet
+        if not self._gate_size_known:
+            self._place_gate(packet)
 
         self.frames.put(packet)
 
@@ -249,6 +259,13 @@ class Pipeline:
         self._evict_old_frames(packet.frame_id)
         self.metrics.on_frame_processed()
         return result
+
+    def _place_gate(self, packet: FramePacket) -> None:
+        """Size the counting gate from the first accepted frame."""
+        height, width = packet.image.shape[:2]
+        if self.gate.n_crossings == 0:
+            self.gate = CountingGate(self.cfg.shots.gate, int(width), int(height))
+        self._gate_size_known = True
 
     def _advance_time_only(self, packet: FramePacket, result: FrameResult) -> None:
         """Keep time-driven machinery running through an unusable frame."""
@@ -456,15 +473,19 @@ class Pipeline:
         now = packet.capture_time_s if packet else self.clock.now()
         frame_id = packet.frame_id if packet else self.frame_count
 
+        # The last flow estimate still describes the fluid these tracks were
+        # in. Passing None here graded every track alive at shutdown as
+        # UNDETERMINED ("flow correction configured but no estimate").
+        flow = self.flow_estimator.current_vector()
         for track in self.tracker.finished_tracks():
-            self._finalise_track(track, None)
+            self._finalise_track(track, flow)
 
         # Tracks still alive at shutdown have been gated but never finalised;
         # resolve them so their shots are not left waiting on a deadline that
         # will never be fed.
         for track in self.tracker.all_tracks():
             if track.shot_id is not None and track.morphology is None:
-                self._finalise_track(track, None)
+                self._finalise_track(track, flow)
 
         self.shots.flush(now, frame_id)
         for shot in self.shots.drain_pending(now, self.tracks_by_id):

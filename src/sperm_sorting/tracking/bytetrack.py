@@ -90,7 +90,9 @@ class ByteTracker(TrackerBase):
             for i in unmatched_tracks
             if confirmed[int(i)].state is TrackState.CONFIRMED
         ]
-        cost = iou_distance([t.predicted_box for t in byte_pool], [d.box for d in low])
+        cost = iou_distance(
+            [t.predicted_box for t in byte_pool], [d.box for d in low], min_side=self.config.association_min_box_px
+        )
         matches, _, _ = linear_assignment(cost, 1.0 - cfg.second_match_iou_threshold)
         for track_idx, det_idx in matches:
             track = byte_pool[int(track_idx)]
@@ -131,7 +133,7 @@ class ByteTracker(TrackerBase):
         """
         del frame  # unused in the IoU-only cost; BoT-SORT's override needs it
         return iou_distance(
-            [t.predicted_box for t in tracks], [d.box for d in detections]
+            [t.predicted_box for t in tracks], [d.box for d in detections], min_side=self.config.association_min_box_px
         )
 
     def _compensate_camera_motion(self, frame: FramePacket) -> None:

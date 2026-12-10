@@ -443,7 +443,7 @@ class BoTSortTracker(ByteTracker):
     ) -> np.ndarray:
         del frame
         iou_dist = iou_distance(
-            [t.predicted_box for t in tracks], [d.box for d in detections]
+            [t.predicted_box for t in tracks], [d.box for d in detections], min_side=self.config.association_min_box_px
         )
         if not self.uses_reid or not tracks or not detections:
             return iou_dist

@@ -194,12 +194,24 @@ def classify_motility(
                 f"progressive cut but LIN {lin:.2f} < {min_lin:.2f}; the cell is "
                 "moving fast without going anywhere (circling)",
             )
+        min_str = thresholds.min_str_for_progressive
+        straightness = features.str_
+        if min_str > 0.0 and (straightness is None or straightness < min_str):
+            shown = "unavailable" if straightness is None else f"{straightness:.2f}"
+            return graded(
+                MotilityClass.NON_PROGRESSIVE,
+                f"non-progressive: corrected VSL {vsl:.1f} um/s meets the {band} "
+                f"progressive cut but STR {shown} < {min_str:.2f}; the average "
+                "path does not go anywhere",
+            )
         cut = rapid if grade is MotilityClass.RAPID_PROGRESSIVE else slow
         linearity = (
             f"with LIN {lin:.2f} >= {min_lin:.2f}"
             if lin_floor_active and lin is not None
             else "with no linearity floor applied (min_lin_for_progressive=0)"
         )
+        if min_str > 0.0:
+            linearity += f", STR {straightness:.2f} >= {min_str:.2f}"
         return graded(
             grade,
             f"{band} progressive: corrected VSL {vsl:.1f} um/s >= {cut:.1f} um/s "
@@ -345,6 +357,7 @@ class ProgressiveMotilityClassifier:
             "slow_progressive_vsl_um_s": thresholds.slow_progressive_vsl_um_s,
             "immotile_vcl_um_s": thresholds.immotile_vcl_um_s,
             "min_lin_for_progressive": thresholds.min_lin_for_progressive,
+            "min_str_for_progressive": thresholds.min_str_for_progressive,
             "lin_floor_is_stricter_than_who": thresholds.min_lin_for_progressive > 0.0,
             "sample_temperature_c": thresholds.sample_temperature_c,
             "temperature_in_spec": thresholds.temperature_in_spec,

@@ -88,10 +88,16 @@ motion:
     # IM is immotile.
     rapid_progressive_vsl_um_s: 25.0
     slow_progressive_vsl_um_s: 5.0
+    # Compared against corrected VCL, which at 60 FPS includes ~2-3 um/s of
+    # positional jitter/Brownian motion for a cell that is not beating. 2.0
+    # graded 18 of 27 immotile cells as non-progressive on the stage4 set.
+    # Derive it from static tracks on the real camera; 5.0 fits 60 FPS @ 0.5 um/px.
     immotile_vcl_um_s: 2.0
-    # Stricter than WHO, which admits progression "linearly or in a large
-    # circle". Set to 0.0 to follow WHO's wording literally.
-    min_lin_for_progressive: 0.35
+    # Progression is judged on STR (VSL/VAP) rather than LIN (VSL/VCL): LIN is
+    # pulled down by normal lateral head movement and by frame rate, and a
+    # 0.35 LIN floor demoted half of the progressive cells on the stage4 set.
+    min_lin_for_progressive: 0.0
+    min_str_for_progressive: 0.5
     # WHO section 2.4.6 requires 37 C: velocity is temperature-dependent, and
     # a grading at any other temperature is not WHO-comparable.
     sample_temperature_c: 37.0

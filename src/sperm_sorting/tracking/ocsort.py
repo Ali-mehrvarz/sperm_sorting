@@ -240,7 +240,7 @@ class OCSortTracker(TrackerBase):
 
         track_boxes = [t.predicted_box for t in pool]
         det_boxes = [d.box for d in detections]
-        overlap = iou_batch(track_boxes, det_boxes)
+        overlap = 1.0 - iou_distance(track_boxes, det_boxes, min_side=self.config.association_min_box_px)
 
         last_obs = np.array(
             [(t.last_observation or t.predicted_box).as_xyxy() for t in pool],
@@ -289,7 +289,9 @@ class OCSortTracker(TrackerBase):
         if not pool:
             return tracks
 
-        cost = iou_distance([t.predicted_box for t in pool], [d.box for d in low])
+        cost = iou_distance(
+            [t.predicted_box for t in pool], [d.box for d in low], min_side=self.config.association_min_box_px
+        )
         matches, _, _ = linear_assignment(
             cost, 1.0 - self.config.second_match_iou_threshold
         )
@@ -322,6 +324,7 @@ class OCSortTracker(TrackerBase):
         cost = iou_distance(
             [t.last_observation for t in pool if t.last_observation is not None],
             [d.box for d in detections],
+            min_side=self.config.association_min_box_px,
         )
         matches, _, unmatched_dets = linear_assignment(
             cost, 1.0 - self.config.match_iou_threshold
