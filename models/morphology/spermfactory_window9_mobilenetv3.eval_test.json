@@ -1,0 +1,264 @@
+{
+  "all_four_normal": {
+    "aspects": [
+      "head",
+      "acrosome",
+      "vacuole",
+      "tail"
+    ],
+    "confusion": {
+      "fn": 11,
+      "fp": 20,
+      "tn": 47,
+      "tp": 23
+    },
+    "definition": "predicted all-four-normal vs true all-four-normal; the positive class here is NORMAL-on-all-four, because that is what makes a sperm ai_eligible",
+    "f1_all_normal": 0.5974025974025974,
+    "joint_accuracy": 0.693069306930693,
+    "mean_per_aspect_accuracy": 0.7945544554455446,
+    "n": 101,
+    "note": "joint_accuracy is NOT mean_per_aspect_accuracy. The rule is a conjunction, so the four error rates compound; the two are reported together precisely so the gap between them is visible.",
+    "precision_all_normal": 0.5348837209302325,
+    "predicted_all_normal_rate": 0.42574257425742573,
+    "sensitivity_all_normal": 0.6764705882352942,
+    "specificity_all_normal": 0.7014925373134329,
+    "true_all_normal_rate": 0.33663366336633666
+  },
+  "calibration_bundle": "runs/morph_window9/calibration.json",
+  "checkpoint": "runs/morph_window9/best.pt",
+  "confusion": {
+    "acrosome": {
+      "column_order": [
+        "pred_normal",
+        "pred_abnormal"
+      ],
+      "fn": 20,
+      "fp": 27,
+      "matrix_true_by_pred": [
+        [
+          151,
+          27
+        ],
+        [
+          20,
+          28
+        ]
+      ],
+      "missed_abnormal": 20,
+      "row_order": [
+        "true_normal",
+        "true_abnormal"
+      ],
+      "threshold_p_abnormal": 0.5019309877058572,
+      "tn": 151,
+      "tp": 28
+    },
+    "head": {
+      "column_order": [
+        "pred_normal",
+        "pred_abnormal"
+      ],
+      "fn": 13,
+      "fp": 15,
+      "matrix_true_by_pred": [
+        [
+          184,
+          15
+        ],
+        [
+          13,
+          47
+        ]
+      ],
+      "missed_abnormal": 13,
+      "row_order": [
+        "true_normal",
+        "true_abnormal"
+      ],
+      "threshold_p_abnormal": 0.468097444072725,
+      "tn": 184,
+      "tp": 47
+    },
+    "tail": {
+      "column_order": [
+        "pred_normal",
+        "pred_abnormal"
+      ],
+      "fn": 37,
+      "fp": 27,
+      "matrix_true_by_pred": [
+        [
+          102,
+          27
+        ],
+        [
+          37,
+          15
+        ]
+      ],
+      "missed_abnormal": 37,
+      "row_order": [
+        "true_normal",
+        "true_abnormal"
+      ],
+      "threshold_p_abnormal": 0.553858714687208,
+      "tn": 102,
+      "tp": 15
+    },
+    "vacuole": {
+      "column_order": [
+        "pred_normal",
+        "pred_abnormal"
+      ],
+      "fn": 16,
+      "fp": 14,
+      "matrix_true_by_pred": [
+        [
+          96,
+          14
+        ],
+        [
+          16,
+          22
+        ]
+      ],
+      "missed_abnormal": 16,
+      "row_order": [
+        "true_normal",
+        "true_abnormal"
+      ],
+      "threshold_p_abnormal": 0.6528882510984543,
+      "tn": 96,
+      "tp": 22
+    }
+  },
+  "label_polarity": "logit=P(abnormal);target=mhsma_label_verbatim(0=normal,1=abnormal);flip=inference_adapter_only;v1",
+  "low_positive_warnings": [],
+  "n": 263,
+  "operating_point": "calibrated bundle: runs/morph_window9/calibration.json",
+  "per_aspect": {
+    "acrosome": {
+      "balanced_accuracy": 0.7158239700374531,
+      "ece": 0.11989523919573708,
+      "f1_abnormal": 0.5436893203883495,
+      "f1_normal": 0.8653295128939829,
+      "macro_f1": 0.7045094166411662,
+      "mcc": 0.4114157301682871,
+      "mce": 0.7641422937227328,
+      "n": 226.0,
+      "n_abnormal": 48.0,
+      "npv": 0.8830409356725146,
+      "pr_auc": 0.6096878050739731,
+      "precision": 0.509090909090909,
+      "prevalence": 0.21238938053097345,
+      "roc_auc": 0.7938904494382022,
+      "sensitivity": 0.5833333333333334,
+      "specificity": 0.848314606741573,
+      "threshold": 0.5019309877058572
+    },
+    "head": {
+      "balanced_accuracy": 0.8539782244556113,
+      "ece": 0.0669935936237666,
+      "f1_abnormal": 0.7704918032786885,
+      "f1_normal": 0.9292929292929293,
+      "macro_f1": 0.8498923662858089,
+      "mcc": 0.6999705169728859,
+      "mce": 0.7658801409400476,
+      "n": 259.0,
+      "n_abnormal": 60.0,
+      "npv": 0.934010152284264,
+      "pr_auc": 0.8658414980933122,
+      "precision": 0.7580645161290323,
+      "prevalence": 0.23166023166023167,
+      "roc_auc": 0.907286432160804,
+      "sensitivity": 0.7833333333333333,
+      "specificity": 0.9246231155778895,
+      "threshold": 0.468097444072725
+    },
+    "macro": {
+      "balanced_accuracy": 0.7088047803768247,
+      "ece": 0.12155985429853981,
+      "f1_abnormal": 0.5569811636079613,
+      "f1_normal": 0.8551703342256309,
+      "macro_f1": 0.7060757489167961,
+      "mcc": 0.41403215029340007,
+      "n": 814.0,
+      "n_abnormal": 198.0,
+      "npv": 0.8520017236849808,
+      "pr_auc": 0.6333726372939005,
+      "precision": 0.5588523483684774,
+      "prevalence": 0.24702479665687993,
+      "roc_auc": 0.7852521938828168,
+      "sensitivity": 0.5585188933873144,
+      "specificity": 0.859090667366335,
+      "threshold": 0.5441938493910612
+    },
+    "tail": {
+      "balanced_accuracy": 0.5395796064400715,
+      "ece": 0.2019562774843372,
+      "f1_abnormal": 0.3191489361702128,
+      "f1_normal": 0.7611940298507462,
+      "macro_f1": 0.5401714830104796,
+      "mcc": 0.08485275524007534,
+      "mce": 0.9681456521853691,
+      "n": 181.0,
+      "n_abnormal": 52.0,
+      "npv": 0.7338129496402878,
+      "pr_auc": 0.3401450621979051,
+      "precision": 0.35714285714285715,
+      "prevalence": 0.287292817679558,
+      "roc_auc": 0.5702146690518785,
+      "sensitivity": 0.28846153846153844,
+      "specificity": 0.7906976744186046,
+      "threshold": 0.553858714687208
+    },
+    "vacuole": {
+      "balanced_accuracy": 0.7258373205741626,
+      "ece": 0.09739430689031837,
+      "f1_abnormal": 0.5945945945945946,
+      "f1_normal": 0.8648648648648649,
+      "macro_f1": 0.7297297297297298,
+      "mcc": 0.4598895987923519,
+      "mce": 0.5828656676482635,
+      "n": 148.0,
+      "n_abnormal": 38.0,
+      "npv": 0.8571428571428571,
+      "pr_auc": 0.7178161838104112,
+      "precision": 0.6111111111111112,
+      "prevalence": 0.25675675675675674,
+      "roc_auc": 0.8696172248803827,
+      "sensitivity": 0.5789473684210527,
+      "specificity": 0.8727272727272727,
+      "threshold": 0.6528882510984543
+    }
+  },
+  "positive_counts": {
+    "acrosome": 48,
+    "head": 60,
+    "tail": 52,
+    "vacuole": 38
+  },
+  "prevalence": {
+    "acrosome": 0.21238938053097345,
+    "head": 0.23166023166023167,
+    "tail": 0.287292817679558,
+    "vacuole": 0.25675675675675674
+  },
+  "probability_space": "P(abnormal); thresholds compared as P(abnormal) >= t",
+  "raw_accuracy_note": "Raw accuracy is deliberately not computed anywhere in this report. A constant 'normal' predictor scores 95.4% on the MHSMA tail aspect. Use balanced_accuracy, which is prevalence-invariant.",
+  "raw_accuracy_reported": false,
+  "split": "test",
+  "temperatures": {
+    "acrosome": 1.1982624691861963,
+    "head": 1.0983946432741332,
+    "tail": 2.4022576658598807,
+    "vacuole": 1.390743695026699
+  },
+  "thresholds_p_abnormal": {
+    "acrosome": 0.5019309877058572,
+    "head": 0.468097444072725,
+    "tail": 0.553858714687208,
+    "vacuole": 0.6528882510984543
+  },
+  "weights_provenance": "synthetic-bootstrap"
+}

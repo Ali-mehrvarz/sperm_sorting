@@ -1,7 +1,28 @@
 # models/
 
-Trained weights, exported graphs and calibration artefacts. **Nothing in here
-is committed** — see `.gitignore`.
+Trained weights, exported graphs and calibration artefacts. Weights are
+git-ignored (see `.gitignore`); the one exception is listed below and was
+force-added.
+
+## Committed: `morphology/spermfactory_window9_mobilenetv3.*`
+
+| File | What |
+|---|---|
+| `.pt` | MobileNetV3-small four-head morphology model, `synthetic-bootstrap` |
+| `.calibration.json` | temperatures, thresholds, and the crop settings it was trained on |
+| `.experiment.json` | full training record (config, data, seed, per-epoch metrics) |
+| `.eval_test.json` | evaluation on the held-out test split |
+
+Trained on 1,366 synthetic stills from the local dataset factory
+(`--source spermfactory`, 0.12 um/px) with `crop.window_um: 9.0`. The pipeline
+refuses to run it under different `crop.*` settings. Held-out test (263 stills)
+ROC-AUC: head 0.91, acrosome 0.79, vacuole 0.87, tail 0.57 (chance; the
+head-centred crop does not show the tail). Synthetic only: not valid on real
+images.
+
+```
+-s morphology.weights=models/morphology/spermfactory_window9_mobilenetv3.pt
+```
 
 ## Layout
 
