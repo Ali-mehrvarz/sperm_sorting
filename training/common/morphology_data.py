@@ -67,6 +67,7 @@ __all__ = [
     "MHSMA_LICENCE",
     "MHSMA_TRAIN_PREVALENCE",
     "SOURCE_KINDS",
+    "LABEL_UNKNOWN",
     "SPLIT_NAMES",
     "MorphologyArrayDataset",
     "MorphologyDatasetAdapter",
@@ -75,11 +76,51 @@ __all__ = [
     "load_morphology_source",
 ]
 
+#: Label for "this aspect is not observable in this image". Never a class:
+#: the loss skips it and every metric is computed on known labels only.
+#: MHSMA and the simulator never emit it.
+LABEL_UNKNOWN: int = -1
+
+
+def known_per_aspect(
+    values: Mapping[str, np.ndarray], labels: Mapping[str, np.ndarray]
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """Drop, per aspect, the rows whose label is :data:`LABEL_UNKNOWN`.
+
+    The returned arrays can differ in length between aspects, which is fine for
+    every per-aspect metric and calibration step and wrong for the conjunctive
+    all-four-normal rule; use :func:`fully_known` for that.
+    """
+    out_values: dict[str, np.ndarray] = {}
+    out_labels: dict[str, np.ndarray] = {}
+    for name, label in labels.items():
+        label = np.asarray(label)
+        mask = label != LABEL_UNKNOWN
+        out_labels[name] = label[mask]
+        if name in values:
+            out_values[name] = np.asarray(values[name])[mask]
+    return out_values, out_labels
+
+
+def fully_known(
+    values: Mapping[str, np.ndarray], labels: Mapping[str, np.ndarray]
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+    """Keep only rows where every aspect is labelled (for all-four-normal)."""
+    arrays = [np.asarray(v) for v in labels.values()]
+    if not arrays:
+        return dict(values), dict(labels)
+    mask = np.all(np.stack(arrays) != LABEL_UNKNOWN, axis=0)
+    return (
+        {n: np.asarray(v)[mask] for n, v in values.items()},
+        {n: np.asarray(v)[mask] for n, v in labels.items()},
+    )
+
+
 #: The three official MHSMA splits, in order. Never re-derived.
 SPLIT_NAMES: tuple[str, str, str] = ("train", "valid", "test")
 
 #: Sources ``--source`` accepts.
-SOURCE_KINDS: tuple[str, ...] = ("mhsma", "synthetic")
+SOURCE_KINDS: tuple[str, ...] = ("mhsma", "synthetic", "spermfactory")
 
 #: Verified abnormal prevalence of the MHSMA **train** split, per aspect. Used
 #: as the simulator's default so the bootstrap run meets the real imbalance,
@@ -184,11 +225,19 @@ class MorphologySplit:
         return (int(self.images.shape[1]), int(self.images.shape[2]))
 
     def prevalence(self) -> dict[str, float]:
-        """Abnormal fraction per aspect. The input to ``pos_weight``."""
-        n = max(len(self), 1)
+        """Abnormal fraction per aspect, among known labels. Input to ``pos_weight``."""
         return {
-            name: float(np.sum(self.labels[name] == LABEL_ABNORMAL) / n)
+            name: float(
+                np.sum(self.labels[name] == LABEL_ABNORMAL)
+                / max(int(np.sum(self.labels[name] != LABEL_UNKNOWN)), 1)
+            )
             for name in self.aspects
+        }
+
+    def unknown_counts(self) -> dict[str, int]:
+        """Number of :data:`LABEL_UNKNOWN` labels per aspect."""
+        return {
+            name: int(np.sum(self.labels[name] == LABEL_UNKNOWN)) for name in self.aspects
         }
 
     def positive_counts(self) -> dict[str, int]:
@@ -209,6 +258,7 @@ class MorphologySplit:
             "image_size": list(self.image_size),
             "prevalence": self.prevalence(),
             "n_abnormal": self.positive_counts(),
+            "n_unknown": self.unknown_counts(),
         }
 
 
@@ -236,12 +286,15 @@ def _validate_split(split: MorphologySplit) -> None:
                 f"split '{split.name}' aspect '{name}': {values.shape[0]} labels for "
                 f"{n} images"
             )
-        if values.size and not np.all(np.isin(values, (LABEL_NORMAL, LABEL_ABNORMAL))):
+        if values.size and not np.all(
+            np.isin(values, (LABEL_NORMAL, LABEL_ABNORMAL, LABEL_UNKNOWN))
+        ):
             found = sorted(set(np.unique(values).tolist()))[:6]
             raise ConfigurationError(
                 f"split '{split.name}' aspect '{name}' contains labels {found}; only "
                 f"the MHSMA convention {LABEL_NORMAL} (normal) / {LABEL_ABNORMAL} "
-                "(abnormal) is accepted. If the adapter emits the opposite "
+                f"(abnormal), plus {LABEL_UNKNOWN} (not observable, masked out of "
+                "loss and metrics), is accepted. If the adapter emits the opposite "
                 "convention, fix it in the adapter -- this package never flips."
             )
 
@@ -491,6 +544,7 @@ def load_morphology_source(
     n_test: int = 500,
     image_size: int = 128,
     prevalence: Mapping[str, float] | None = None,
+    crop: Any = None,
 ) -> MorphologySource:
     """Load ``train``/``valid``/``test`` from the named source.
 
@@ -518,6 +572,34 @@ def load_morphology_source(
 
     if source == "mhsma":
         splits, info = _load_mhsma(root)
+        return MorphologySource(splits=splits, info=info)
+
+    if source == "spermfactory":
+        if root is None:
+            raise ConfigurationError(
+                "--source spermfactory needs --data-root pointing at a factory "
+                "output directory (the one containing morphology/annotations)"
+            )
+        from datasets.adapters.spermfactory import SpermFactoryMorphologyAdapter
+
+        # Crops are cut with the run's own crop config, i.e. the same settings
+        # the pipeline will use at inference time.
+        adapter = SpermFactoryMorphologyAdapter(root, crop=crop)
+        splits = {}
+        for name in SPLIT_NAMES:
+            images, labels = adapter.load_split(name)
+            splits[name] = MorphologySplit(name=name, images=images, labels=dict(labels))
+        info = {
+            "name": adapter.name,
+            "licence": adapter.licence,
+            "source": "datasets.adapters.spermfactory.SpermFactoryMorphologyAdapter",
+            "root": str(root),
+            "weights_provenance": WEIGHTS_PROVENANCE_SYNTHETIC,
+            "official_split_preserved": "n/a (stable hash of scene_family_id, 70/15/15)",
+            "skipped_no_aspect_observed": dict(adapter.skipped),
+            "unknown_labels_by_aspect": dict(adapter.unknown_by_aspect),
+            "crop": adapter.extractor.describe(),
+        }
         return MorphologySource(splits=splits, info=info)
 
     sizes = {"train": n_train, "valid": n_valid, "test": n_test}

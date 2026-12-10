@@ -43,9 +43,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..config import AppConfig
-from ..cropping.extractor import CropExtractor
+from ..cropping.extractor import CropExtractor, crop_signature
 from ..decision.engine import Decision, DecisionEngine
 from ..detection.base import Detector
+from ..errors import ConfigurationError
 from ..monitoring.audit import AuditLogger
 from ..monitoring.health import HealthMonitor
 from ..monitoring.metrics import RuntimeMetrics
@@ -127,7 +128,11 @@ class Pipeline:
             cfg.motion.flow_correction
         )
         self.selector = BestFrameSelector(cfg.best_frame)
-        self.cropper = CropExtractor(cfg.crop)
+        optical = cfg.calibration.optical
+        self.cropper = CropExtractor(
+            cfg.crop, um_per_px=optical.um_per_px if optical.calibrated else None
+        )
+        self._check_crop_matches_model(morphology)
         self.decider = DecisionEngine(cfg.decision)
 
         roi = cfg.preprocess.roi
@@ -259,6 +264,31 @@ class Pipeline:
         self._evict_old_frames(packet.frame_id)
         self.metrics.on_frame_processed()
         return result
+
+    def _check_crop_matches_model(self, morphology: BaseMorphologyEngine | None) -> None:
+        """Refuse to serve a model crops cut differently from its training crops.
+
+        Only possible when the model's calibration bundle recorded its crop
+        settings (models trained on runtime-cut crops do; MHSMA ones cannot).
+        """
+        calibration = getattr(morphology, "calibration", None)
+        trained = dict(getattr(calibration, "crop", None) or {})
+        if not trained:
+            return
+        runtime = crop_signature(self.cfg.crop)
+        diff = {
+            key: (trained.get(key), runtime[key])
+            for key in runtime
+            if key in trained and trained.get(key) != runtime[key]
+        }
+        if diff:
+            details = ", ".join(f"{k}: trained {a!r} vs runtime {b!r}" for k, (a, b) in diff.items())
+            raise ConfigurationError(
+                "the morphology model was trained on crops cut with different "
+                f"settings than crop.* in this config ({details}). It would see "
+                "differently scaled heads and its outputs would be meaningless. "
+                "Set crop.* to the trained values or retrain with this config."
+            )
 
     def _place_gate(self, packet: FramePacket) -> None:
         """Size the counting gate from the first accepted frame."""

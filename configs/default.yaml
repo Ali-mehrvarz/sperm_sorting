@@ -123,6 +123,11 @@ best_frame:
   min_quality_score: 0.20
 
 crop:
+  # Fixed physical window (um) around the head, so head size reaches the model
+  # (largest synthetic macrocephalic head is ~6.3 um). Needs optical
+  # calibration, which progressive grading -- the only path to morphology --
+  # already requires. Remove to fall back to box-relative padding.
+  window_um: 9.0
   padding_fraction: 0.35
   output_size: [128, 128]
   preserve_aspect_ratio: true

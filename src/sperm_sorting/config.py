@@ -638,7 +638,13 @@ class BestFrameConfig(_Base):
 
 
 class CropConfig(_Base):
-    #: Padding as a fraction of the box's larger side.
+    #: Side of a square crop window in micrometres, centred on the head. When
+    #: set, every crop covers the same physical area, so head size is kept
+    #: (needs optical calibration). When ``None``, the legacy box-relative
+    #: padding below is used, which scales every head to fill the crop and
+    #: makes macro-/microcephalic heads indistinguishable from normal ones.
+    window_um: float | None = None
+    #: Padding as a fraction of the box's larger side (box-relative mode only).
     padding_fraction: float = 0.35
     #: Absolute minimum padding in pixels.
     min_padding_px: float = 4.0

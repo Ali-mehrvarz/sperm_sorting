@@ -78,6 +78,7 @@ from typing import Any  # noqa: E402
 import numpy as np  # noqa: E402
 
 from sperm_sorting.constants import MORPHOLOGY_ASPECTS  # noqa: E402
+from sperm_sorting.cropping.extractor import crop_signature  # noqa: E402
 from sperm_sorting.errors import SpermSortingError  # noqa: E402
 from sperm_sorting.morphology.calibration import (  # noqa: E402
     fit_calibration_bundle,
@@ -120,6 +121,8 @@ from training.common.morphology_data import (  # noqa: E402
     SOURCE_KINDS,
     MorphologyArrayDataset,
     MorphologySource,
+    fully_known,
+    known_per_aspect,
     load_morphology_source,
 )
 from training.common.morphology_report import (  # noqa: E402
@@ -399,7 +402,12 @@ def train_one_epoch(
 
 
 def collect_logits(
-    *, model: Any, criterion: MorphologyLoss | None, loader: Any, device: Any
+    *,
+    model: Any,
+    criterion: MorphologyLoss | None,
+    loader: Any,
+    device: Any,
+    known_only: bool = True,
 ) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray], float]:
     """Run the model over a split and return ``(logits, labels, mean_loss)``.
 
@@ -443,6 +451,14 @@ def collect_logits(
         name: stacked_labels[:, i].astype(np.int64)
         for i, name in enumerate(MORPHOLOGY_ASPECTS)
     }
+    # Unknown labels are dropped per aspect: thresholds, temperatures and
+    # metrics are fitted and scored on observed labels only.
+    # ``known_only=False`` keeps the rows aligned across aspects (with -1 labels)
+    # for callers that also score the conjunctive all-four-normal rule.
+    if known_only:
+        logits_by_aspect, labels_by_aspect = known_per_aspect(
+            logits_by_aspect, labels_by_aspect
+        )
     mean_loss = total_loss / max(n_batches, 1) if criterion is not None else float("nan")
     return logits_by_aspect, labels_by_aspect, mean_loss
 
@@ -544,6 +560,7 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
         n_valid=args.n_valid,
         n_test=args.n_test,
         image_size=image_edge,
+        crop=cfg.crop,
     )
     train_split = source.splits["train"]
     valid_split = source.splits["valid"]
@@ -908,9 +925,15 @@ def _finalise(
         checkpoint_used = "in-memory (no best.pt was written)"
         recorded_polarity = POLARITY_CONVENTION
 
-    val_logits, val_labels, val_loss = collect_logits(
-        model=model, criterion=criterion, loader=valid_loader, device=device
+    raw_val_logits, raw_val_labels, val_loss = collect_logits(
+        model=model,
+        criterion=criterion,
+        loader=valid_loader,
+        device=device,
+        known_only=False,
     )
+    val_logits, val_labels = known_per_aspect(raw_val_logits, raw_val_labels)
+    joint_logits, joint_labels = fully_known(raw_val_logits, raw_val_labels)
 
     bundle = fit_calibration_bundle(
         val_logits,
@@ -919,6 +942,8 @@ def _finalise(
         criterion=str(args.threshold_criterion),
         fitted_on=f"{source.info.get('name', args.source)}:valid",
         model_id=model_id,
+        # Only sources cut by the runtime crop code have a crop to record.
+        crop=crop_signature(cfg.crop) if args.source == "spermfactory" else None,
     )
     calibration_path = bundle.save_json(out_dir / "calibration.json")
 
@@ -933,7 +958,9 @@ def _finalise(
     )
     warnings = low_positive_warnings(val_labels, "validation")
 
-    joint = all_four_normal_agreement(val_labels, calibrated, bundle.thresholds)
+    joint = all_four_normal_agreement(
+        joint_labels, bundle.apply(joint_logits), bundle.thresholds
+    )
 
     plot_paths: dict[str, str] = {}
     if args.plots:

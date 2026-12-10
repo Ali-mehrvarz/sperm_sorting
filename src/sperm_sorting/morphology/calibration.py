@@ -661,6 +661,10 @@ class CalibrationBundle:
     n_samples: dict[str, int] = field(default_factory=dict)
     metrics: dict[str, dict[str, float]] = field(default_factory=dict)
     notes: dict[str, str] = field(default_factory=dict)
+    #: Crop settings the training crops were cut with, when they were cut by
+    #: the runtime crop code (see ``cropping.extractor.crop_signature``). Empty
+    #: for datasets that ship pre-cut crops. The pipeline refuses a mismatch.
+    crop: dict[str, Any] = field(default_factory=dict)
     created_utc: str = ""
     schema_version: str = "1"
 
@@ -714,6 +718,7 @@ class CalibrationBundle:
             "n_samples": dict(self.n_samples),
             "metrics": {k: dict(v) for k, v in self.metrics.items()},
             "notes": dict(self.notes),
+            "crop": dict(self.crop),
             "created_utc": self.created_utc,
         }
 
@@ -782,6 +787,7 @@ class CalibrationBundle:
                 for k, v in (data.get("metrics") or {}).items()
             },
             notes={k: str(v) for k, v in (data.get("notes") or {}).items()},
+            crop=dict(data.get("crop") or {}),
             created_utc=str(data.get("created_utc", "")),
             schema_version=str(data.get("schema_version", "1")),
         )
@@ -796,6 +802,7 @@ def fit_calibration_bundle(
     fitted_on: str = "",
     model_id: str = "",
     n_bins: int = 15,
+    crop: Mapping[str, Any] | None = None,
 ) -> CalibrationBundle:
     """Fit temperatures then thresholds, in that order, and package the result.
 
@@ -842,4 +849,5 @@ def fit_calibration_bundle(
         n_samples=n_samples,
         metrics=metrics,
         notes=notes,
+        crop=dict(crop or {}),
     )
