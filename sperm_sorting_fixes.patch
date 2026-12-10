@@ -1,0 +1,433 @@
+diff --git a/configs/default.yaml b/configs/default.yaml
+index 6ef784f..b648667 100644
+--- a/configs/default.yaml
++++ b/configs/default.yaml
+@@ -88,10 +88,16 @@ motion:
+     # IM is immotile.
+     rapid_progressive_vsl_um_s: 25.0
+     slow_progressive_vsl_um_s: 5.0
++    # Compared against corrected VCL, which at 60 FPS includes ~2-3 um/s of
++    # positional jitter/Brownian motion for a cell that is not beating. 2.0
++    # graded 18 of 27 immotile cells as non-progressive on the stage4 set.
++    # Derive it from static tracks on the real camera; 5.0 fits 60 FPS @ 0.5 um/px.
+     immotile_vcl_um_s: 2.0
+-    # Stricter than WHO, which admits progression "linearly or in a large
+-    # circle". Set to 0.0 to follow WHO's wording literally.
+-    min_lin_for_progressive: 0.35
++    # Progression is judged on STR (VSL/VAP) rather than LIN (VSL/VCL): LIN is
++    # pulled down by normal lateral head movement and by frame rate, and a
++    # 0.35 LIN floor demoted half of the progressive cells on the stage4 set.
++    min_lin_for_progressive: 0.0
++    min_str_for_progressive: 0.5
+     # WHO section 2.4.6 requires 37 C: velocity is temperature-dependent, and
+     # a grading at any other temperature is not WHO-comparable.
+     sample_temperature_c: 37.0
+diff --git a/src/sperm_sorting/config.py b/src/sperm_sorting/config.py
+index dee3c30..b17c9b0 100644
+--- a/src/sperm_sorting/config.py
++++ b/src/sperm_sorting/config.py
+@@ -355,6 +355,12 @@ class TrackingConfig(_Base):
+     low_score_threshold: float = 0.15
+     #: IoU below which an association is refused.
+     match_iou_threshold: float = 0.20
++    #: Boxes smaller than this (px, per side) are enlarged about their centre
++    #: for *association only*. IoU between consecutive detections of a small,
++    #: fast object is ~0 (an 8x5 px head moving 6 px/frame), so without this
++    #: every frame spawns a new track. Stored boxes, crops and kinematics are
++    #: unchanged. 0 disables. Has no effect on heads already larger than it.
++    association_min_box_px: float = 24.0
+     #: Second-pass IoU, deliberately looser.
+     second_match_iou_threshold: float = 0.35
+     #: Frames a confirmed track may go unmatched before removal. At 160 FPS,
+@@ -415,6 +421,20 @@ class FlowCorrectionConfig(_Base):
+     robust_min_tracks: int = 8
+     #: Exponential smoothing factor for the running flow estimate.
+     robust_smoothing: float = 0.15
++    #: Robust mode: how long the last good estimate may be reused on frames
++    #: with fewer than ``robust_min_tracks`` tracers. Bulk flow changes on the
++    #: timescale of seconds; without this hold-over every track that happens
++    #: to finish on a sparse frame (and every track finalised at shutdown) is
++    #: graded UNDETERMINED even though a valid estimate exists.
++    robust_max_stale_s: float = 1.0
++    #: Robust mode: each tracer's velocity is its net displacement over this
++    #: much of its recent observed history, not a two-frame difference. With
++    #: ~1 px of detector jitter a two-frame velocity carries ~fps px/s of noise
++    #: (60 px/s at 60 FPS, more than the bulk flow itself), and picking the
++    #: *slowest* quantile of noisy samples systematically under-estimates the
++    #: flow: on stage4 vid-000003 it came out at ~55% of the truth and every
++    #: drifting immotile cell was graded slowly progressive.
++    robust_velocity_window_s: float = 0.25
+ 
+     @model_validator(mode="after")
+     def _check_mode(self) -> FlowCorrectionConfig:
+@@ -470,7 +490,16 @@ class MotilityThresholds(_Base):
+     #: LIN floor is *stricter* than WHO and is this implementation's choice,
+     #: not a WHO criterion. It exists to exclude cells that are fast but
+     #: circling tightly. Set to 0.0 to follow WHO's wording literally.
+-    min_lin_for_progressive: float = 0.35
++    min_lin_for_progressive: float = 0.0
++    #: Straightness floor (STR = VSL / VAP) for progressive grades. STR is the
++    #: CASA measure of "is the cell going somewhere": it is computed against
++    #: the smoothed average path, so the normal lateral head displacement
++    #: (ALH) and the frame rate do not drag it down the way they drag LIN
++    #: (= VSL / VCL). A LIN floor of 0.35 demoted 23 of 28 slowly progressive
++    #: and 5 of 27 rapidly progressive cells on the stage4 synthetic set
++    #: (60 FPS, ALH ~3 um), and would demote more at 160 FPS where VCL rises.
++    #: Set to 0.0 to disable.
++    min_str_for_progressive: float = 0.5
+     #: Temperature the sample was actually held at. WHO section 2.4.6 requires
+     #: 37 C because velocity is temperature-dependent; a run at any other
+     #: temperature is flagged in the audit log as non-WHO-comparable.
+diff --git a/src/sperm_sorting/detection/factory.py b/src/sperm_sorting/detection/factory.py
+index d45c56e..b4e2b38 100644
+--- a/src/sperm_sorting/detection/factory.py
++++ b/src/sperm_sorting/detection/factory.py
+@@ -106,6 +106,19 @@ def _warn_on_backend_mismatch(cfg: DetectionConfig) -> None:
+         )
+ 
+ 
++def _checkpoint_arch_kwargs(torch: Any, weights: Any) -> dict[str, Any]:
++    """``arch_kwargs`` stored in a training checkpoint, or ``{}``."""
++    if weights is None:
++        return {}
++    try:
++        payload = torch.load(str(weights), map_location="cpu", weights_only=True)
++    except Exception:  # unreadable here; load_weights reports it properly
++        return {}
++    if isinstance(payload, dict) and isinstance(payload.get("arch_kwargs"), dict):
++        return dict(payload["arch_kwargs"])
++    return {}
++
++
+ def build_detector(cfg: DetectionConfig, seed: int = _DEFAULT_SEED) -> Detector:
+     """Construct the detector described by ``cfg``.
+ 
+@@ -160,16 +173,24 @@ def build_detector(cfg: DetectionConfig, seed: int = _DEFAULT_SEED) -> Detector:
+     # fork_rng keeps weight initialisation reproducible without stomping on the
+     # global RNG: a training script that builds a detector mid-run must not
+     # have its own data shuffling silently reseeded.
++    # A checkpoint written by training/train_detector.py records the network
++    # hyper-parameters it was trained with (``arch_kwargs``). Building the
++    # network from library defaults instead makes every checkpoint trained
++    # with non-default widths (train_detector's own default is width=16, the
++    # library's 32) fail to load with a state_dict size mismatch.
++    arch_kwargs = _checkpoint_arch_kwargs(torch, cfg.weights)
+     with torch.random.fork_rng(devices=[]):
+         torch.manual_seed(int(seed))
+         if architecture == "todcnn":
+-            from .todcnn import TodCnnDetector
++            from .todcnn import TodCnnDetector, TodCnnNet
+ 
+-            detector: Detector = TodCnnDetector(cfg)
++            net = TodCnnNet(**arch_kwargs) if arch_kwargs else None
++            detector: Detector = TodCnnDetector(cfg, net=net)
+         else:
+-            from .p2net import P2NetDetector
++            from .p2net import P2Net, P2NetDetector
+ 
+-            detector = P2NetDetector(cfg)
++            net = P2Net(**arch_kwargs) if arch_kwargs else None
++            detector = P2NetDetector(cfg, net=net)
+ 
+     if cfg.weights is not None:
+         detector.load_weights(cfg.weights)  # type: ignore[attr-defined]
+diff --git a/src/sperm_sorting/motion/classifier.py b/src/sperm_sorting/motion/classifier.py
+index 6eabd96..512c8f5 100644
+--- a/src/sperm_sorting/motion/classifier.py
++++ b/src/sperm_sorting/motion/classifier.py
+@@ -194,12 +194,24 @@ def classify_motility(
+                 f"progressive cut but LIN {lin:.2f} < {min_lin:.2f}; the cell is "
+                 "moving fast without going anywhere (circling)",
+             )
++        min_str = thresholds.min_str_for_progressive
++        straightness = features.str_
++        if min_str > 0.0 and (straightness is None or straightness < min_str):
++            shown = "unavailable" if straightness is None else f"{straightness:.2f}"
++            return graded(
++                MotilityClass.NON_PROGRESSIVE,
++                f"non-progressive: corrected VSL {vsl:.1f} um/s meets the {band} "
++                f"progressive cut but STR {shown} < {min_str:.2f}; the average "
++                "path does not go anywhere",
++            )
+         cut = rapid if grade is MotilityClass.RAPID_PROGRESSIVE else slow
+         linearity = (
+             f"with LIN {lin:.2f} >= {min_lin:.2f}"
+             if lin_floor_active and lin is not None
+             else "with no linearity floor applied (min_lin_for_progressive=0)"
+         )
++        if min_str > 0.0:
++            linearity += f", STR {straightness:.2f} >= {min_str:.2f}"
+         return graded(
+             grade,
+             f"{band} progressive: corrected VSL {vsl:.1f} um/s >= {cut:.1f} um/s "
+@@ -345,6 +357,7 @@ class ProgressiveMotilityClassifier:
+             "slow_progressive_vsl_um_s": thresholds.slow_progressive_vsl_um_s,
+             "immotile_vcl_um_s": thresholds.immotile_vcl_um_s,
+             "min_lin_for_progressive": thresholds.min_lin_for_progressive,
++            "min_str_for_progressive": thresholds.min_str_for_progressive,
+             "lin_floor_is_stricter_than_who": thresholds.min_lin_for_progressive > 0.0,
+             "sample_temperature_c": thresholds.sample_temperature_c,
+             "temperature_in_spec": thresholds.temperature_in_spec,
+diff --git a/src/sperm_sorting/motion/flow.py b/src/sperm_sorting/motion/flow.py
+index b3f20ca..0b69fbb 100644
+--- a/src/sperm_sorting/motion/flow.py
++++ b/src/sperm_sorting/motion/flow.py
+@@ -391,6 +391,8 @@ class RobustFlowEstimator(FlowEstimator):
+         quantile: float = 0.25,
+         min_tracks: int = 8,
+         smoothing: float = 0.15,
++        max_stale_s: float = 1.0,
++        velocity_window_s: float = 0.25,
+     ) -> None:
+         super().__init__()
+         if not 0.0 < quantile <= 1.0:
+@@ -402,11 +404,13 @@ class RobustFlowEstimator(FlowEstimator):
+         self.quantile = float(quantile)
+         self.min_tracks = int(min_tracks)
+         self.smoothing = float(smoothing)
++        self.max_stale_s = float(max_stale_s)
++        self.velocity_window_s = float(velocity_window_s)
+         self._state: tuple[float, float] | None = None
++        self._state_time_s: float | None = None
+ 
+-    @staticmethod
+     def _instantaneous_velocity(
+-        track: TrackRecord, frame: FramePacket | None
++        self, track: TrackRecord, frame: FramePacket | None
+     ) -> tuple[float, float] | None:
+         """Velocity from the track's last two *observed* points, or ``None``.
+ 
+@@ -420,6 +424,13 @@ class RobustFlowEstimator(FlowEstimator):
+         if len(observed) < 2:
+             return None
+         last, prev = observed[-1], observed[-2]
++        # Reach back over the velocity window (still observed points only):
++        # displacement noise is fixed by detector jitter, so dividing it by a
++        # longer interval is what makes the per-track velocity usable.
++        for point in reversed(observed[:-1]):
++            if last.capture_time_s - point.capture_time_s > self.velocity_window_s:
++                break
++            prev = point
+         if frame is not None and last.frame_id != frame.frame_id:
+             # Not measured on this frame: it says nothing about the flow *now*.
+             return None
+@@ -436,8 +447,21 @@ class RobustFlowEstimator(FlowEstimator):
+             for v in (self._instantaneous_velocity(t, frame) for t in tracks)
+             if v is not None
+         ]
++        now = frame.capture_time_s if frame is not None else None
+         if len(velocities) < self.min_tracks:
+-            # Not enough tracers. Report unknown; do not disturb the state.
++            # Not enough tracers on this frame. Bulk flow is a property of the
++            # pump and channel and changes over seconds, so a recent estimate
++            # is still the best available one; only report unknown once it has
++            # gone stale (or was never measured). The smoothed state is not
++            # disturbed either way.
++            if (
++                self._state is not None
++                and now is not None
++                and self._state_time_s is not None
++                and now - self._state_time_s <= self.max_stale_s
++            ):
++                self._remember(self._state)
++                return self._state
+             self._remember(None)
+             return None
+ 
+@@ -459,12 +483,14 @@ class RobustFlowEstimator(FlowEstimator):
+                 alpha * sample[0] + (1.0 - alpha) * self._state[0],
+                 alpha * sample[1] + (1.0 - alpha) * self._state[1],
+             )
++        self._state_time_s = now
+         self._remember(self._state)
+         return self._state
+ 
+     def reset(self) -> None:
+         super().reset()
+         self._state = None
++        self._state_time_s = None
+ 
+     def describe(self) -> dict[str, Any]:
+         out = super().describe()
+@@ -501,6 +527,8 @@ def build_flow_estimator(cfg: FlowCorrectionConfig) -> FlowEstimator:
+             quantile=cfg.robust_quantile,
+             min_tracks=cfg.robust_min_tracks,
+             smoothing=cfg.robust_smoothing,
++            max_stale_s=cfg.robust_max_stale_s,
++            velocity_window_s=cfg.robust_velocity_window_s,
+         )
+     raise ValueError(f"unhandled flow correction mode: {cfg.mode!r}")
+ 
+diff --git a/src/sperm_sorting/runtime/pipeline.py b/src/sperm_sorting/runtime/pipeline.py
+index 47c8cc0..57c5e3d 100644
+--- a/src/sperm_sorting/runtime/pipeline.py
++++ b/src/sperm_sorting/runtime/pipeline.py
+@@ -134,6 +134,14 @@ class Pipeline:
+         width = roi[2] if roi else (frame_width or cfg.acquisition.synthetic.width)
+         height = roi[3] if roi else (frame_height or cfg.acquisition.synthetic.height)
+         self.gate = CountingGate(cfg.shots.gate, width, height)
++        # Without an ROI or explicit size the gate above was placed using the
++        # *synthetic* source's width (1920 px by default). For a replayed video
++        # or a camera with a different size that puts the gate line outside
++        # the frame, so no track is ever counted and no shot is ever decided.
++        # Re-place it from the first real frame instead.
++        self._gate_size_known = roi is not None or (
++            frame_width is not None and frame_height is not None
++        )
+         self.shots = ShotManager(cfg.shots, cfg.morphology.deadline_ms / 1000.0)
+ 
+         # Frames must outlive the moment they are processed, because best-frame
+@@ -178,6 +186,8 @@ class Pipeline:
+             return result
+         packet = gated
+         self.last_frame = packet
++        if not self._gate_size_known:
++            self._place_gate(packet)
+ 
+         self.frames.put(packet)
+ 
+@@ -250,6 +260,13 @@ class Pipeline:
+         self.metrics.on_frame_processed()
+         return result
+ 
++    def _place_gate(self, packet: FramePacket) -> None:
++        """Size the counting gate from the first accepted frame."""
++        height, width = packet.image.shape[:2]
++        if self.gate.n_crossings == 0:
++            self.gate = CountingGate(self.cfg.shots.gate, int(width), int(height))
++        self._gate_size_known = True
++
+     def _advance_time_only(self, packet: FramePacket, result: FrameResult) -> None:
+         """Keep time-driven machinery running through an unusable frame."""
+         closed = self.shots.poll(packet.capture_time_s, packet.frame_id)
+@@ -456,15 +473,19 @@ class Pipeline:
+         now = packet.capture_time_s if packet else self.clock.now()
+         frame_id = packet.frame_id if packet else self.frame_count
+ 
++        # The last flow estimate still describes the fluid these tracks were
++        # in. Passing None here graded every track alive at shutdown as
++        # UNDETERMINED ("flow correction configured but no estimate").
++        flow = self.flow_estimator.current_vector()
+         for track in self.tracker.finished_tracks():
+-            self._finalise_track(track, None)
++            self._finalise_track(track, flow)
+ 
+         # Tracks still alive at shutdown have been gated but never finalised;
+         # resolve them so their shots are not left waiting on a deadline that
+         # will never be fed.
+         for track in self.tracker.all_tracks():
+             if track.shot_id is not None and track.morphology is None:
+-                self._finalise_track(track, None)
++                self._finalise_track(track, flow)
+ 
+         self.shots.flush(now, frame_id)
+         for shot in self.shots.drain_pending(now, self.tracks_by_id):
+diff --git a/src/sperm_sorting/tracking/assignment.py b/src/sperm_sorting/tracking/assignment.py
+index 7a5b524..d86801c 100644
+--- a/src/sperm_sorting/tracking/assignment.py
++++ b/src/sperm_sorting/tracking/assignment.py
+@@ -132,12 +132,33 @@ def giou_batch(
+     return iou - correction
+ 
+ 
++def _enlarge_xyxy(arr: np.ndarray, min_side: float) -> np.ndarray:
++    """Grow each box to at least ``min_side`` per side, keeping its centre."""
++    if min_side <= 0 or arr.size == 0:
++        return arr
++    out = arr.copy()
++    cx = 0.5 * (arr[:, 0] + arr[:, 2])
++    cy = 0.5 * (arr[:, 1] + arr[:, 3])
++    hw = 0.5 * np.maximum(arr[:, 2] - arr[:, 0], min_side)
++    hh = 0.5 * np.maximum(arr[:, 3] - arr[:, 1], min_side)
++    out[:, 0], out[:, 2] = cx - hw, cx + hw
++    out[:, 1], out[:, 3] = cy - hh, cy + hh
++    return out
++
++
+ def iou_distance(
+     boxes_a: Sequence[BoundingBox] | np.ndarray,
+     boxes_b: Sequence[BoundingBox] | np.ndarray,
++    min_side: float = 0.0,
+ ) -> np.ndarray:
+-    """``1 - IoU``: a distance in ``[0, 1]``, ready for the solver."""
+-    return 1.0 - iou_batch(boxes_a, boxes_b)
++    """``1 - IoU``: a distance in ``[0, 1]``, ready for the solver.
++
++    ``min_side`` enlarges boxes smaller than it (about their centres) before
++    the overlap is taken; see ``TrackingConfig.association_min_box_px``.
++    """
++    a = _enlarge_xyxy(as_box_array(boxes_a), min_side)
++    b = _enlarge_xyxy(as_box_array(boxes_b), min_side)
++    return 1.0 - iou_batch(a, b)
+ 
+ 
+ def giou_distance(
+diff --git a/src/sperm_sorting/tracking/botsort.py b/src/sperm_sorting/tracking/botsort.py
+index 3828df7..b9f38f5 100644
+--- a/src/sperm_sorting/tracking/botsort.py
++++ b/src/sperm_sorting/tracking/botsort.py
+@@ -443,7 +443,7 @@ class BoTSortTracker(ByteTracker):
+     ) -> np.ndarray:
+         del frame
+         iou_dist = iou_distance(
+-            [t.predicted_box for t in tracks], [d.box for d in detections]
++            [t.predicted_box for t in tracks], [d.box for d in detections], min_side=self.config.association_min_box_px
+         )
+         if not self.uses_reid or not tracks or not detections:
+             return iou_dist
+diff --git a/src/sperm_sorting/tracking/bytetrack.py b/src/sperm_sorting/tracking/bytetrack.py
+index 12164ef..5ea5b8c 100644
+--- a/src/sperm_sorting/tracking/bytetrack.py
++++ b/src/sperm_sorting/tracking/bytetrack.py
+@@ -90,7 +90,9 @@ class ByteTracker(TrackerBase):
+             for i in unmatched_tracks
+             if confirmed[int(i)].state is TrackState.CONFIRMED
+         ]
+-        cost = iou_distance([t.predicted_box for t in byte_pool], [d.box for d in low])
++        cost = iou_distance(
++            [t.predicted_box for t in byte_pool], [d.box for d in low], min_side=self.config.association_min_box_px
++        )
+         matches, _, _ = linear_assignment(cost, 1.0 - cfg.second_match_iou_threshold)
+         for track_idx, det_idx in matches:
+             track = byte_pool[int(track_idx)]
+@@ -131,7 +133,7 @@ class ByteTracker(TrackerBase):
+         """
+         del frame  # unused in the IoU-only cost; BoT-SORT's override needs it
+         return iou_distance(
+-            [t.predicted_box for t in tracks], [d.box for d in detections]
++            [t.predicted_box for t in tracks], [d.box for d in detections], min_side=self.config.association_min_box_px
+         )
+ 
+     def _compensate_camera_motion(self, frame: FramePacket) -> None:
+diff --git a/src/sperm_sorting/tracking/ocsort.py b/src/sperm_sorting/tracking/ocsort.py
+index 8652bab..a661265 100644
+--- a/src/sperm_sorting/tracking/ocsort.py
++++ b/src/sperm_sorting/tracking/ocsort.py
+@@ -240,7 +240,7 @@ class OCSortTracker(TrackerBase):
+ 
+         track_boxes = [t.predicted_box for t in pool]
+         det_boxes = [d.box for d in detections]
+-        overlap = iou_batch(track_boxes, det_boxes)
++        overlap = 1.0 - iou_distance(track_boxes, det_boxes, min_side=self.config.association_min_box_px)
+ 
+         last_obs = np.array(
+             [(t.last_observation or t.predicted_box).as_xyxy() for t in pool],
+@@ -289,7 +289,9 @@ class OCSortTracker(TrackerBase):
+         if not pool:
+             return tracks
+ 
+-        cost = iou_distance([t.predicted_box for t in pool], [d.box for d in low])
++        cost = iou_distance(
++            [t.predicted_box for t in pool], [d.box for d in low], min_side=self.config.association_min_box_px
++        )
+         matches, _, _ = linear_assignment(
+             cost, 1.0 - self.config.second_match_iou_threshold
+         )
+@@ -322,6 +324,7 @@ class OCSortTracker(TrackerBase):
+         cost = iou_distance(
+             [t.last_observation for t in pool if t.last_observation is not None],
+             [d.box for d in detections],
++            min_side=self.config.association_min_box_px,
+         )
+         matches, _, unmatched_dets = linear_assignment(
+             cost, 1.0 - self.config.match_iou_threshold
