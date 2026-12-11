@@ -79,6 +79,7 @@ import numpy as np  # noqa: E402
 
 from sperm_sorting.constants import MORPHOLOGY_ASPECTS  # noqa: E402
 from sperm_sorting.cropping.extractor import crop_signature  # noqa: E402
+from sperm_sorting.cropping.tail import tail_crop_signature  # noqa: E402
 from sperm_sorting.errors import SpermSortingError  # noqa: E402
 from sperm_sorting.morphology.calibration import (  # noqa: E402
     fit_calibration_bundle,
@@ -246,6 +247,15 @@ def build_argument_parser() -> Any:
         choices=SELECTION_METRICS,
         default="macro_f1",
         help="Macro-row metric that decides best.pt and early stopping.",
+    )
+    select.add_argument(
+        "--select-aspect",
+        choices=MORPHOLOGY_ASPECTS,
+        default=None,
+        help=(
+            "Pick best.pt by this aspect's row instead of the macro row, e.g. "
+            "'tail' for a tail-only model trained on --source spermfactory_tail."
+        ),
     )
     select.add_argument("--patience", type=int, default=10, help="0 disables early stopping.")
     select.add_argument("--min-delta", type=float, default=0.0)
@@ -527,7 +537,7 @@ def _script_args(args: Any) -> dict[str, Any]:
         "source", "data_root", "n_train", "n_valid", "n_test", "image_size",
         "num_workers", "epochs", "batch_size", "lr", "weight_decay", "schedule",
         "warmup_epochs", "lr_min_factor", "step_size_epochs", "step_gamma",
-        "clip_grad_norm", "amp", "uncertainty_weighting", "select_metric",
+        "clip_grad_norm", "amp", "uncertainty_weighting", "select_metric", "select_aspect",
         "patience", "min_delta", "threshold_criterion", "tensorboard", "plots",
         "augment",
     )
@@ -577,7 +587,12 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
         **{k: v for k, v in source.to_json_dict().items() if k not in reserved},
     )
 
-    augmentation = MorphologyAugmentation(enabled=bool(args.augment))
+    # Tail strips always have the head on the left (the tail points to +x), so
+    # a left-right flip would show the model a layout it never sees at run time.
+    augmentation = MorphologyAugmentation(
+        enabled=bool(args.augment),
+        flip_horizontal_p=0.0 if args.source == "spermfactory_tail" else 0.5,
+    )
     train_dataset = MorphologyArrayDataset(
         train_split, augmentation=augmentation, base_seed=cfg.run.seed
     )
@@ -604,7 +619,14 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
     valid_loader = DataLoader(valid_dataset, shuffle=False, **loader_kwargs)
 
     # --- model, loss, optimiser -----------------------------------------
-    model = build_model(cfg, (image_edge, image_edge)).to(device)
+    # Factory sources are cut by the runtime crop code, whose output size
+    # (non-square for the tail strip) is the model input size.
+    model_hw = (
+        train_split.image_size
+        if args.source.startswith("spermfactory")
+        else (image_edge, image_edge)
+    )
+    model = build_model(cfg, model_hw).to(device)
     train_prevalence = train_split.prevalence()
     criterion, pos_weights = build_criterion(
         train_prevalence, uncertainty_weighting=bool(args.uncertainty_weighting)
@@ -656,6 +678,7 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
         "amp": amp.to_json_dict(),
         "augmentation": augmentation.to_json_dict(),
         "select_metric": str(args.select_metric),
+        "select_aspect": args.select_aspect,
         "threshold_criterion": str(args.threshold_criterion),
         "validation_threshold_policy": (
             "per-aspect thresholds re-fitted on the validation split every epoch by "
@@ -681,6 +704,7 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
                 "pos_weight": pos_weights,
                 "train_prevalence": train_prevalence,
                 "select_metric": str(args.select_metric),
+                "select_aspect": args.select_aspect,
                 "git_commit": record.git.get("commit"),
             },
             model_id=model_id,
@@ -797,10 +821,13 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
                     state.epoch,
                 )
 
+            selection_row = (
+                results.get(args.select_aspect, {}) if args.select_aspect else macro
+            )
             metric_value = (
                 float(val_loss)
                 if args.select_metric == "val_loss"
-                else float(macro.get(args.select_metric, float("nan")))
+                else float(selection_row.get(args.select_metric, float("nan")))
             )
             last_path, best_path = manager.save(
                 optimizer=optimizer,
@@ -943,7 +970,13 @@ def _finalise(
         fitted_on=f"{source.info.get('name', args.source)}:valid",
         model_id=model_id,
         # Only sources cut by the runtime crop code have a crop to record.
-        crop=crop_signature(cfg.crop) if args.source == "spermfactory" else None,
+        crop=(
+            crop_signature(cfg.crop)
+            if args.source == "spermfactory"
+            else tail_crop_signature(cfg.crop.tail)
+            if args.source == "spermfactory_tail"
+            else None
+        ),
     )
     calibration_path = bundle.save_json(out_dir / "calibration.json")
 

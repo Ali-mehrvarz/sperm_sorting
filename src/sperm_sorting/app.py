@@ -141,6 +141,17 @@ class Application:
         detector = build_detector(cfg.detection)
         tracker = build_tracker(cfg.tracking)
         morphology = build_morphology_engine(cfg.morphology)
+        tail_morphology = None
+        if cfg.morphology.tail_weights is not None:
+            tail_morphology = build_morphology_engine(
+                cfg.morphology.model_copy(
+                    update={
+                        "weights": cfg.morphology.tail_weights,
+                        "tail_weights": None,
+                        "input_size": cfg.crop.tail.output_size,
+                    }
+                )
+            )
 
         self.source = build_frame_source(cfg.acquisition)
         self.source.open()
@@ -153,6 +164,7 @@ class Application:
             detector=detector,
             tracker=tracker,
             morphology=morphology,
+            tail_morphology=tail_morphology,
             scheduler=scheduler,
             clock=self.clock,
             audit=self.audit,

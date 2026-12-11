@@ -120,7 +120,7 @@ def fully_known(
 SPLIT_NAMES: tuple[str, str, str] = ("train", "valid", "test")
 
 #: Sources ``--source`` accepts.
-SOURCE_KINDS: tuple[str, ...] = ("mhsma", "synthetic", "spermfactory")
+SOURCE_KINDS: tuple[str, ...] = ("mhsma", "synthetic", "spermfactory", "spermfactory_tail")
 
 #: Verified abnormal prevalence of the MHSMA **train** split, per aspect. Used
 #: as the simulator's default so the bootstrap run meets the real imbalance,
@@ -574,7 +574,7 @@ def load_morphology_source(
         splits, info = _load_mhsma(root)
         return MorphologySource(splits=splits, info=info)
 
-    if source == "spermfactory":
+    if source in ("spermfactory", "spermfactory_tail"):
         if root is None:
             raise ConfigurationError(
                 "--source spermfactory needs --data-root pointing at a factory "
@@ -584,7 +584,8 @@ def load_morphology_source(
 
         # Crops are cut with the run's own crop config, i.e. the same settings
         # the pipeline will use at inference time.
-        adapter = SpermFactoryMorphologyAdapter(root, crop=crop)
+        kind = "tail" if source == "spermfactory_tail" else "head"
+        adapter = SpermFactoryMorphologyAdapter(root, crop=crop, kind=kind)
         splits = {}
         for name in SPLIT_NAMES:
             images, labels = adapter.load_split(name)
@@ -598,7 +599,12 @@ def load_morphology_source(
             "official_split_preserved": "n/a (stable hash of scene_family_id, 70/15/15)",
             "skipped_no_aspect_observed": dict(adapter.skipped),
             "unknown_labels_by_aspect": dict(adapter.unknown_by_aspect),
-            "crop": adapter.extractor.describe(),
+            "crop_kind": kind,
+            "crop": (
+                adapter.extractor.describe()
+                if kind == "head"
+                else adapter.tail_cropper.cfg.model_dump(mode="json")
+            ),
         }
         return MorphologySource(splits=splits, info=info)
 

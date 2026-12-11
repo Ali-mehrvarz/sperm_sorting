@@ -136,6 +136,10 @@ crop:
 morphology:
   backbone: mobilenetv3_small
   weights: null
+  # Optional separate tail model, run on a strip cut along the tail (crop.tail,
+  # 64 x 32 um by default). Its tail result replaces the main model's; if the
+  # strip is mostly outside the frame the sperm cannot be all-four-normal.
+  tail_weights: null
   input_size: [128, 128]
   # 0.5 is a placeholder, not a calibration. MHSMA abnormality prevalence runs
   # from 30% (acrosome) to 4.6% (tail), so a shared 0.5 is meaningless for the

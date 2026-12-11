@@ -637,6 +637,44 @@ class BestFrameConfig(_Base):
         return self
 
 
+class TailCropConfig(_Base):
+    """Rotated strip along the tail, for the separate tail model.
+
+    The tail direction is estimated from the image (the ray leaving the head
+    that differs most from the background), the same way in training and at
+    run time. The strip then runs from ``back_um`` behind the head centre to
+    ``length_um - back_um`` along the tail, ``width_um`` wide, rotated so the
+    tail points to +x. Needs optical calibration.
+    """
+
+    length_um: float = 64.0
+    width_um: float = 32.0
+    back_um: float = 4.0
+    #: ``(h, w)``; ``length_um / width_um`` must equal ``w / h`` (square pixels).
+    output_size: tuple[int, int] = (128, 256)
+    #: Radial band, from the head centre, searched for the tail direction.
+    search_min_um: float = 3.0
+    search_max_um: float = 12.0
+    n_directions: int = 72
+    #: Below this fraction of the strip inside the frame the tail is not judged
+    #: (the sperm then cannot be all-four-normal).
+    min_in_frame_fraction: float = 0.7
+
+    @model_validator(mode="after")
+    def _square_pixels(self) -> TailCropConfig:
+        h, w = self.output_size
+        if h < 8 or w < 8:
+            raise ValueError(f"crop.tail.output_size too small: {self.output_size}")
+        if abs(self.length_um / self.width_um - w / h) > 0.01 * (w / h):
+            raise ValueError(
+                f"crop.tail: length_um/width_um ({self.length_um}/{self.width_um}) must "
+                f"equal output w/h ({w}/{h}) so pixels stay square"
+            )
+        if not 0.0 <= self.search_min_um < self.search_max_um:
+            raise ValueError("crop.tail: need 0 <= search_min_um < search_max_um")
+        return self
+
+
 class CropConfig(_Base):
     #: Side of a square crop window in micrometres, centred on the head. When
     #: set, every crop covers the same physical area, so head size is kept
@@ -658,6 +696,8 @@ class CropConfig(_Base):
     #: Fraction of the crop's border that must be free of the object for the
     #: tail to be judged complete.
     tail_margin_fraction: float = 0.06
+    #: Geometry of the tail strip used when ``morphology.tail_weights`` is set.
+    tail: TailCropConfig = Field(default_factory=TailCropConfig)
 
 
 class MorphologyConfig(_Base):
@@ -665,6 +705,10 @@ class MorphologyConfig(_Base):
         "mobilenetv3_small"
     )
     weights: Path | None = None
+    #: Optional separate tail model, run on ``crop.tail`` strips. When set, its
+    #: tail result replaces the main model's (whose head-centred crop shows
+    #: little of the tail); the main model still judges head/acrosome/vacuole.
+    tail_weights: Path | None = None
     backend: BackendConfig = Field(default_factory=BackendConfig)
     input_size: tuple[int, int] = (128, 128)
     #: Per-aspect decision thresholds on ``P(normal)``, calibrated

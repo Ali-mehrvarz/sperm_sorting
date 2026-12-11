@@ -35,6 +35,7 @@ import numpy as np
 from sperm_sorting.config import CropConfig
 from sperm_sorting.constants import MORPHOLOGY_ASPECTS
 from sperm_sorting.cropping.extractor import CropExtractor
+from sperm_sorting.cropping.tail import TailCropper
 from sperm_sorting.schemas.detection import BoundingBox
 
 __all__ = ["SpermFactoryMorphologyAdapter"]
@@ -61,7 +62,14 @@ class SpermFactoryMorphologyAdapter:
     name = "spermfactory synthetic morphology stills"
     licence = "generated locally by the user's dataset factory; synthetic, no third-party terms"
 
-    def __init__(self, root: Path | str, crop: CropConfig | None = None) -> None:
+    def __init__(
+        self, root: Path | str, crop: CropConfig | None = None, kind: str = "head"
+    ) -> None:
+        """``kind="head"``: head-centred crop (``crop.*``). ``kind="tail"``: a
+        rotated strip along the tail (``crop.tail``), for the tail model."""
+        if kind not in ("head", "tail"):
+            raise ValueError(f"kind must be 'head' or 'tail', got {kind!r}")
+        self.kind = kind
         self.root = Path(root)
         ann_dir = self.root / "morphology" / "annotations"
         if not ann_dir.is_dir():
@@ -69,7 +77,9 @@ class SpermFactoryMorphologyAdapter:
         self.annotations = sorted(ann_dir.glob("*.json"))
         if not self.annotations:
             raise FileNotFoundError(f"no annotation files in {ann_dir}")
-        self.extractor = CropExtractor(crop or CropConfig())
+        crop = crop or CropConfig()
+        self.extractor = CropExtractor(crop)
+        self.tail_cropper = TailCropper(crop.tail)
         self.skipped: dict[str, int] = {}
         self.unknown_by_aspect: dict[str, dict[str, int]] = {}
 
@@ -103,9 +113,13 @@ class SpermFactoryMorphologyAdapter:
                 raise FileNotFoundError(f"cannot read {image_path}")
             x1, y1, x2, y2 = record["geometry"]["head_bbox"]["xyxy"]
             um_per_px = float((record.get("calibration") or {}).get("um_per_pixel") or 0) or None
-            crop = self.extractor.crop_box(
-                image, BoundingBox(float(x1), float(y1), float(x2), float(y2)), um_per_px
-            )
+            if self.kind == "tail":
+                center = (0.5 * (float(x1) + float(x2)), 0.5 * (float(y1) + float(y2)))
+                crop = self.tail_cropper.crop(image, center, um_per_px).image
+            else:
+                crop = self.extractor.crop_box(
+                    image, BoundingBox(float(x1), float(y1), float(x2), float(y2)), um_per_px
+                )
             if crop.dtype != np.uint8:
                 crop = np.clip(np.rint(crop * 255.0), 0, 255).astype(np.uint8)
             images.append(crop)
