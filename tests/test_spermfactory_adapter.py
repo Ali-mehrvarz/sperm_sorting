@@ -7,10 +7,11 @@ import json
 import cv2
 import numpy as np
 import pytest
-
 from datasets.adapters.spermfactory import SpermFactoryMorphologyAdapter, _split_of
+
 from sperm_sorting.config import CropConfig
 from sperm_sorting.cropping.extractor import CropExtractor
+from sperm_sorting.errors import CalibrationError
 from sperm_sorting.schemas.detection import BoundingBox
 
 
@@ -92,9 +93,12 @@ def test_fixed_window_crop_keeps_physical_size():
     ex = CropExtractor(CropConfig(window_um=9.0), um_per_px=0.12)
     small = ex.crop_box(image, BoundingBox(54, 96, 66, 104))
     large = ex.crop_box(image, BoundingBox(128, 92, 152, 108))
-    dark = lambda c: int((c < 0.5).sum())
+
+    def dark(c: np.ndarray) -> int:
+        return int((c < 0.5).sum())
+
     assert 3.0 < dark(large) / dark(small) < 5.0  # area ratio ~4 survives
-    with pytest.raises(Exception):
+    with pytest.raises(CalibrationError):
         CropExtractor(CropConfig(window_um=9.0)).crop_box(image, BoundingBox(54, 96, 66, 104))
 
 

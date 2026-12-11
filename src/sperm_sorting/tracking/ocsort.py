@@ -43,7 +43,6 @@ from ..schemas.track import TrackRecord
 from ._common import ManagedTrack, TrackerBase
 from .assignment import (
     DEFAULT_VDC_WEIGHT,
-    iou_batch,
     iou_distance,
     linear_assignment,
     speed_direction,

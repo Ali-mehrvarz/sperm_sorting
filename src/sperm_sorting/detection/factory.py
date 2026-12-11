@@ -184,13 +184,13 @@ def build_detector(cfg: DetectionConfig, seed: int = _DEFAULT_SEED) -> Detector:
         if architecture == "todcnn":
             from .todcnn import TodCnnDetector, TodCnnNet
 
-            net = TodCnnNet(**arch_kwargs) if arch_kwargs else None
-            detector: Detector = TodCnnDetector(cfg, net=net)
+            tod_net = TodCnnNet(**arch_kwargs) if arch_kwargs else None
+            detector: Detector = TodCnnDetector(cfg, net=tod_net)
         else:
             from .p2net import P2Net, P2NetDetector
 
-            net = P2Net(**arch_kwargs) if arch_kwargs else None
-            detector = P2NetDetector(cfg, net=net)
+            p2_net = P2Net(**arch_kwargs) if arch_kwargs else None
+            detector = P2NetDetector(cfg, net=p2_net)
 
     if cfg.weights is not None:
         detector.load_weights(cfg.weights)  # type: ignore[attr-defined]

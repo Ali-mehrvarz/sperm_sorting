@@ -64,10 +64,10 @@ from sperm_sorting.constants import (
 from sperm_sorting.errors import ConfigurationError
 
 __all__ = [
+    "LABEL_UNKNOWN",
     "MHSMA_LICENCE",
     "MHSMA_TRAIN_PREVALENCE",
     "SOURCE_KINDS",
-    "LABEL_UNKNOWN",
     "SPLIT_NAMES",
     "MorphologyArrayDataset",
     "MorphologyDatasetAdapter",

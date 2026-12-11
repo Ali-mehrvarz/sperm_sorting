@@ -11,6 +11,7 @@ import pytest
 
 from sperm_sorting.config import TailCropConfig
 from sperm_sorting.cropping.tail import TailCropper, tail_crop_signature
+from sperm_sorting.errors import CalibrationError
 from sperm_sorting.morphology.inference import RandomMorphologyEngine
 from sperm_sorting.schemas.detection import BoundingBox
 from sperm_sorting.schemas.enums import MorphologyStatus
@@ -57,7 +58,7 @@ def test_strip_reports_out_of_frame_and_needs_calibration():
     image, _ = _sperm(0.0)
     strip = TailCropper(TailCropConfig()).crop(image, (600.0, 320.0), UPP, direction_rad=0.0)
     assert strip.in_frame_fraction < 0.2
-    with pytest.raises(Exception):
+    with pytest.raises(CalibrationError):
         TailCropper(TailCropConfig()).crop(image, (320.0, 320.0))
 
 
@@ -137,14 +138,15 @@ def test_adapter_tail_kind_cuts_strips(tmp_path):
         "observed": {a: {"label": 0} for a in ("head", "acrosome", "vacuole", "tail")},
     }
     (tmp_path / "morphology" / "annotations" / "m.json").write_text(json.dumps(record))
-    images, labels = SpermFactoryMorphologyAdapter(tmp_path, kind="tail").load_split("train")
+    images, _labels = SpermFactoryMorphologyAdapter(tmp_path, kind="tail").load_split("train")
     assert images.shape == (1, 128, 256) and images.dtype == np.uint8
 
 
 @pytest.mark.slow
 def test_application_runs_the_tail_model_end_to_end():
-    from sperm_sorting.app import Application
     from tests.test_pipeline_integration import synthetic_config
+
+    from sperm_sorting.app import Application
 
     # The 640x400 synthetic field at 0.0345 um/px is 22 um wide, far smaller
     # than the 64 um strip, so the in-frame gate is relaxed to reach the model.

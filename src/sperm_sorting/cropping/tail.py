@@ -130,7 +130,7 @@ class TailCropper:
         out_h, out_w = (int(v) for v in self.cfg.output_size)
         step_um = self.cfg.length_um / out_w  # == width_um / out_h
         step_px = step_um / upp
-        source = unit
+        source: np.ndarray = unit
         if step_px > 1.0:  # anti-alias before downsampling
             sigma = 0.5 * step_px
             source = cv2.GaussianBlur(unit, (0, 0), sigmaX=sigma, sigmaY=sigma)

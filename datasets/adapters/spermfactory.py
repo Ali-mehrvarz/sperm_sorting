@@ -90,7 +90,7 @@ class SpermFactoryMorphologyAdapter:
         images: list[np.ndarray] = []
         labels: dict[str, list[int]] = {a: [] for a in MORPHOLOGY_ASPECTS}
         skipped = 0
-        unknown = {a: 0 for a in MORPHOLOGY_ASPECTS}
+        unknown = dict.fromkeys(MORPHOLOGY_ASPECTS, 0)
         for path in self.annotations:
             record: dict[str, Any] = json.loads(path.read_text())
             key = str(record.get("scene_family_id") or record.get("synthetic_sample_id") or path.stem)
