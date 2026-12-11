@@ -391,6 +391,8 @@ class RobustFlowEstimator(FlowEstimator):
         quantile: float = 0.25,
         min_tracks: int = 8,
         smoothing: float = 0.15,
+        max_stale_s: float = 1.0,
+        velocity_window_s: float = 0.25,
     ) -> None:
         super().__init__()
         if not 0.0 < quantile <= 1.0:
@@ -402,11 +404,13 @@ class RobustFlowEstimator(FlowEstimator):
         self.quantile = float(quantile)
         self.min_tracks = int(min_tracks)
         self.smoothing = float(smoothing)
+        self.max_stale_s = float(max_stale_s)
+        self.velocity_window_s = float(velocity_window_s)
         self._state: tuple[float, float] | None = None
+        self._state_time_s: float | None = None
 
-    @staticmethod
     def _instantaneous_velocity(
-        track: TrackRecord, frame: FramePacket | None
+        self, track: TrackRecord, frame: FramePacket | None
     ) -> tuple[float, float] | None:
         """Velocity from the track's last two *observed* points, or ``None``.
 
@@ -420,6 +424,13 @@ class RobustFlowEstimator(FlowEstimator):
         if len(observed) < 2:
             return None
         last, prev = observed[-1], observed[-2]
+        # Reach back over the velocity window (still observed points only):
+        # displacement noise is fixed by detector jitter, so dividing it by a
+        # longer interval is what makes the per-track velocity usable.
+        for point in reversed(observed[:-1]):
+            if last.capture_time_s - point.capture_time_s > self.velocity_window_s:
+                break
+            prev = point
         if frame is not None and last.frame_id != frame.frame_id:
             # Not measured on this frame: it says nothing about the flow *now*.
             return None
@@ -436,8 +447,21 @@ class RobustFlowEstimator(FlowEstimator):
             for v in (self._instantaneous_velocity(t, frame) for t in tracks)
             if v is not None
         ]
+        now = frame.capture_time_s if frame is not None else None
         if len(velocities) < self.min_tracks:
-            # Not enough tracers. Report unknown; do not disturb the state.
+            # Not enough tracers on this frame. Bulk flow is a property of the
+            # pump and channel and changes over seconds, so a recent estimate
+            # is still the best available one; only report unknown once it has
+            # gone stale (or was never measured). The smoothed state is not
+            # disturbed either way.
+            if (
+                self._state is not None
+                and now is not None
+                and self._state_time_s is not None
+                and now - self._state_time_s <= self.max_stale_s
+            ):
+                self._remember(self._state)
+                return self._state
             self._remember(None)
             return None
 
@@ -459,12 +483,14 @@ class RobustFlowEstimator(FlowEstimator):
                 alpha * sample[0] + (1.0 - alpha) * self._state[0],
                 alpha * sample[1] + (1.0 - alpha) * self._state[1],
             )
+        self._state_time_s = now
         self._remember(self._state)
         return self._state
 
     def reset(self) -> None:
         super().reset()
         self._state = None
+        self._state_time_s = None
 
     def describe(self) -> dict[str, Any]:
         out = super().describe()
@@ -501,6 +527,8 @@ def build_flow_estimator(cfg: FlowCorrectionConfig) -> FlowEstimator:
             quantile=cfg.robust_quantile,
             min_tracks=cfg.robust_min_tracks,
             smoothing=cfg.robust_smoothing,
+            max_stale_s=cfg.robust_max_stale_s,
+            velocity_window_s=cfg.robust_velocity_window_s,
         )
     raise ValueError(f"unhandled flow correction mode: {cfg.mode!r}")
 

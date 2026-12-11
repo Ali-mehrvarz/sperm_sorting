@@ -132,12 +132,33 @@ def giou_batch(
     return iou - correction
 
 
+def _enlarge_xyxy(arr: np.ndarray, min_side: float) -> np.ndarray:
+    """Grow each box to at least ``min_side`` per side, keeping its centre."""
+    if min_side <= 0 or arr.size == 0:
+        return arr
+    out = arr.copy()
+    cx = 0.5 * (arr[:, 0] + arr[:, 2])
+    cy = 0.5 * (arr[:, 1] + arr[:, 3])
+    hw = 0.5 * np.maximum(arr[:, 2] - arr[:, 0], min_side)
+    hh = 0.5 * np.maximum(arr[:, 3] - arr[:, 1], min_side)
+    out[:, 0], out[:, 2] = cx - hw, cx + hw
+    out[:, 1], out[:, 3] = cy - hh, cy + hh
+    return out
+
+
 def iou_distance(
     boxes_a: Sequence[BoundingBox] | np.ndarray,
     boxes_b: Sequence[BoundingBox] | np.ndarray,
+    min_side: float = 0.0,
 ) -> np.ndarray:
-    """``1 - IoU``: a distance in ``[0, 1]``, ready for the solver."""
-    return 1.0 - iou_batch(boxes_a, boxes_b)
+    """``1 - IoU``: a distance in ``[0, 1]``, ready for the solver.
+
+    ``min_side`` enlarges boxes smaller than it (about their centres) before
+    the overlap is taken; see ``TrackingConfig.association_min_box_px``.
+    """
+    a = _enlarge_xyxy(as_box_array(boxes_a), min_side)
+    b = _enlarge_xyxy(as_box_array(boxes_b), min_side)
+    return 1.0 - iou_batch(a, b)
 
 
 def giou_distance(

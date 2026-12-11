@@ -1,0 +1,979 @@
+{
+  "args": {
+    "amp": false,
+    "augment": true,
+    "batch_size": 32,
+    "clip_grad_norm": 5.0,
+    "config_path": "/home/hannan/Documents/worklogs/sperm_sorting/configs/default.yaml",
+    "data_root": "/home/hannan/Downloads/morphology_class_grid/outputs/morph_train",
+    "deterministic": true,
+    "device": "auto",
+    "epochs": 80,
+    "image_size": null,
+    "lr": 0.001,
+    "lr_min_factor": 0.01,
+    "min_delta": 0.0,
+    "n_test": 500,
+    "n_train": 2000,
+    "n_valid": 500,
+    "num_workers": 0,
+    "out_dir": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9",
+    "overrides": [],
+    "patience": 0,
+    "plots": false,
+    "resume": null,
+    "schedule": "cosine",
+    "seed": 1234,
+    "select_metric": "macro_f1",
+    "source": "spermfactory",
+    "step_gamma": 0.1,
+    "step_size_epochs": 10.0,
+    "tensorboard": false,
+    "threshold_criterion": "youden",
+    "uncertainty_weighting": false,
+    "warmup_epochs": 1.0,
+    "weight_decay": 0.0001
+  },
+  "argv": [
+    "training/train_morphology.py",
+    "--config",
+    "configs/default.yaml",
+    "--source",
+    "spermfactory",
+    "--data-root",
+    "/home/hannan/Downloads/morphology_class_grid/outputs/morph_train",
+    "--epochs",
+    "80",
+    "--lr",
+    "1e-3",
+    "--patience",
+    "0",
+    "--batch-size",
+    "32",
+    "-o",
+    "runs/morph_window9",
+    "--no-tensorboard",
+    "--no-plots"
+  ],
+  "artifacts": {
+    "best_checkpoint": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/best.pt",
+    "calibration": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/calibration.json",
+    "last_checkpoint": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/last.pt",
+    "metrics": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/metrics.json"
+  },
+  "config": {
+    "acquisition": {
+      "basler": {
+        "acquisition_frame_rate": 160.0,
+        "binning": 1,
+        "chunk_timestamp_parameter": "BslChunkTimestampValue",
+        "chunk_timestamp_selector": "ExposureStart",
+        "enable_chunk_timestamp": true,
+        "exposure_time_us": 200.0,
+        "gain_db": 0.0,
+        "grab_strategy": "OneByOne",
+        "grab_timeout_ms": 1000,
+        "height": 1200,
+        "max_num_buffer": 32,
+        "offset_x": 8,
+        "offset_y": 8,
+        "pixel_format": "Mono8",
+        "serial_number": null,
+        "timestamp_tick_frequency_hz": 1000000000.0,
+        "width": 1920
+      },
+      "kind": "synthetic",
+      "synthetic": {
+        "background_level": 200,
+        "debris_density": 4.0,
+        "defocus_rate": 0.15,
+        "density": 5.0,
+        "flow_vx_px_s": 9600.0,
+        "flow_vy_px_s": 0.0,
+        "fps": 160.0,
+        "height": 1200,
+        "n_frames": 800,
+        "noise_sigma": 4.0,
+        "normal_morphology_rate": 0.55,
+        "progressive_rate": 0.6,
+        "seed": 1234,
+        "um_per_px": 0.0345,
+        "width": 1920
+      },
+      "video": {
+        "fallback_fps": 160.0,
+        "loop": false,
+        "path": null,
+        "realtime": false,
+        "start_frame": 0
+      }
+    },
+    "actuation": {
+      "acknowledgement_timeout_ms": 20.0,
+      "gpio_active_high": true,
+      "gpio_chip": "/dev/gpiochip0",
+      "gpio_pin": null,
+      "kind": "mock",
+      "off_command": "FIELD_OFF\n",
+      "on_command": "FIELD_ON\n",
+      "require_acknowledgement": true,
+      "safe_state": "FIELD_OFF",
+      "serial_baudrate": 115200,
+      "serial_port": null,
+      "serial_timeout_s": 0.05
+    },
+    "best_frame": {
+      "max_overlap_iou": 0.35,
+      "min_quality_score": 0.2,
+      "min_visible_fraction": 0.85,
+      "require_frame_quality_pass": true,
+      "top_k_frames": 1,
+      "w_detector_score": 0.05,
+      "w_exposure": 0.1,
+      "w_focus": 0.25,
+      "w_local_contrast": 0.1,
+      "w_motion_blur": 0.2,
+      "w_overlap": 0.15,
+      "w_track_confidence": 0.05,
+      "w_truncation": 0.1
+    },
+    "calibration": {
+      "directory": "models/calibration",
+      "optical": {
+        "calibrated": false,
+        "calibration_id": "",
+        "max_nominal_discrepancy": 1.5,
+        "optics": {
+          "coupler_magnification": 1.0,
+          "field_number_mm": 22.0,
+          "numerical_aperture": 1.25,
+          "objective_magnification": 100.0,
+          "pixel_pitch_um": 3.45,
+          "wavelength_nm": 550.0
+        },
+        "relative_uncertainty": null,
+        "um_per_px": null
+      }
+    },
+    "crop": {
+      "letterbox_value": 0,
+      "min_padding_px": 4.0,
+      "normalize": "minmax",
+      "output_size": [
+        128,
+        128
+      ],
+      "padding_fraction": 0.35,
+      "preserve_aspect_ratio": true,
+      "tail_margin_fraction": 0.06,
+      "window_um": 9.0
+    },
+    "decision": {
+      "minimum_trackable_sperm": 20,
+      "threshold": 0.6
+    },
+    "detection": {
+      "architecture": "p2net",
+      "backend": {
+        "device": "cpu",
+        "fp16": false,
+        "kind": "torch",
+        "num_threads": null,
+        "onnx_providers": [
+          "CPUExecutionProvider"
+        ],
+        "trt_workspace_mb": 1024
+      },
+      "class_names": [
+        "sperm"
+      ],
+      "input_size": null,
+      "max_box_size_px": 4096.0,
+      "max_detections": 512,
+      "min_box_size_px": 3.0,
+      "nms_iou_threshold": 0.5,
+      "oracle_box_jitter_px": 0.0,
+      "oracle_false_positive_rate": 0.0,
+      "oracle_miss_rate": 0.0,
+      "score_threshold": 0.3,
+      "tiling": {
+        "enabled": false,
+        "max_latency_ms": 8.0,
+        "overlap": 96,
+        "tile_size": 640
+      },
+      "weights": null
+    },
+    "monitoring": {
+      "audit_dir": "runs",
+      "audit_track_points": false,
+      "audit_tracks": true,
+      "frame_timeout_s": 2.0,
+      "json_logs": false,
+      "log_level": "INFO",
+      "metrics_interval_s": 1.0,
+      "queue_high_water": 0.8
+    },
+    "morphology": {
+      "backbone": "mobilenetv3_small",
+      "backend": {
+        "device": "cpu",
+        "fp16": false,
+        "kind": "torch",
+        "num_threads": null,
+        "onnx_providers": [
+          "CPUExecutionProvider"
+        ],
+        "trt_workspace_mb": 1024
+      },
+      "batch_size": 16,
+      "deadline_ms": 250.0,
+      "input_size": [
+        128,
+        128
+      ],
+      "model_id": "unset",
+      "temperatures": {
+        "acrosome": 1.0,
+        "head": 1.0,
+        "tail": 1.0,
+        "vacuole": 1.0
+      },
+      "thresholds": {
+        "acrosome": 0.5,
+        "head": 0.5,
+        "tail": 0.5,
+        "vacuole": 0.5
+      },
+      "weights": null,
+      "weights_provenance": "unset"
+    },
+    "motion": {
+      "flow_correction": {
+        "fixed_vx_px_s": null,
+        "fixed_vy_px_s": null,
+        "flow_map_path": null,
+        "mode": "robust_estimate",
+        "robust_max_stale_s": 1.0,
+        "robust_min_tracks": 8,
+        "robust_quantile": 0.25,
+        "robust_smoothing": 0.15,
+        "robust_velocity_window_s": 0.25
+      },
+      "min_fps_for_alh_bcf": 50.0,
+      "min_points_for_alh_bcf": 15,
+      "min_points_for_kinematics": 5,
+      "noise_floor_px_s": 1.5,
+      "savgol_polyorder": 2,
+      "smoothing": "moving_average",
+      "thresholds": {
+        "immotile_vcl_um_s": 2.0,
+        "min_lin_for_progressive": 0.0,
+        "min_str_for_progressive": 0.5,
+        "profile_version": "who6-2021-s2.4.6.1-v1",
+        "rapid_progressive_vsl_um_s": 25.0,
+        "sample_temperature_c": 37.0,
+        "slow_progressive_vsl_um_s": 5.0,
+        "temperature_tolerance_c": 0.5
+      },
+      "vap_window_max_frames": 51,
+      "vap_window_min_frames": 3,
+      "vap_window_ms": 100.0
+    },
+    "preprocess": {
+      "background_subtraction": false,
+      "background_window": 64,
+      "clahe_clip_limit": 2.0,
+      "clahe_tile_grid": 8,
+      "invert": false,
+      "normalize": "none",
+      "roi": null
+    },
+    "quality_gate": {
+      "degraded_focus_score": 20.0,
+      "degraded_frames_feed_tracking": true,
+      "enabled": true,
+      "max_mean_intensity": 0.95,
+      "max_saturated_fraction": 0.05,
+      "max_underexposed_fraction": 0.3,
+      "min_contrast": 0.01,
+      "min_focus_score": 8.0,
+      "min_mean_intensity": 0.05
+    },
+    "run": {
+      "deterministic": true,
+      "max_duration_s": null,
+      "max_frames": null,
+      "mode": "synthetic",
+      "name": "default",
+      "seed": 1234
+    },
+    "runtime": {
+      "backpressure": "drop_oldest",
+      "inference_threads": 0,
+      "poll_interval_s": 0.05,
+      "queue_size": 8,
+      "shutdown_grace_s": 5.0
+    },
+    "scheduling": {
+      "calibrated": false,
+      "calibration_id": "",
+      "drop_if_late_by_ms": 50.0,
+      "field_fall_time_ms": 0.0,
+      "field_rise_time_ms": 0.0,
+      "late_tolerance_ms": 5.0,
+      "post_activation_margin_ms": 0.0,
+      "pre_activation_margin_ms": 0.0,
+      "pulse_duration_ms": null,
+      "require_calibration_to_actuate": true,
+      "transport_delay_ms": 0.0,
+      "transport_delay_std_ms": 0.0,
+      "watchdog_timeout_ms": 500.0
+    },
+    "shots": {
+      "flush_on_shutdown": true,
+      "gate": {
+        "axis": "x",
+        "direction": 1,
+        "min_axis_displacement_px": 5.0,
+        "position_fraction": 0.85
+      },
+      "maximum_shot_duration_seconds": 1.0,
+      "maximum_trackable_sperm": 30,
+      "minimum_trackable_sperm": 20,
+      "target_trackable_sperm": 25
+    },
+    "track_quality": {
+      "max_interpolated_fraction": 0.5,
+      "min_duration_s": 0.05,
+      "min_mean_score": 0.25,
+      "min_observed_points": 6
+    },
+    "tracking": {
+      "algorithm": "bytetrack",
+      "association_min_box_px": 24.0,
+      "botsort_use_cmc": false,
+      "botsort_use_reid": false,
+      "high_score_threshold": 0.55,
+      "kalman_std_position": 0.05,
+      "kalman_std_velocity": 0.008,
+      "low_score_threshold": 0.15,
+      "match_iou_threshold": 0.2,
+      "max_age": 30,
+      "min_hits": 3,
+      "ocsort_delta_t": 3,
+      "ocsort_use_byte": true,
+      "reuse_track_ids": false,
+      "second_match_iou_threshold": 0.35
+    }
+  },
+  "config_summary": {
+    "decision_threshold": 0.6,
+    "detector": "p2net",
+    "flow_correction": "robust_estimate",
+    "minimum_trackable": 20,
+    "mode": "synthetic",
+    "morphology_backbone": "mobilenetv3_small",
+    "morphology_model_id": "unset",
+    "motility_profile": "who6-2021-s2.4.6.1-v1",
+    "optically_calibrated": false,
+    "run_name": "default",
+    "scheduling_calibrated": false,
+    "seed": 1234,
+    "source": "synthetic",
+    "tracker": "bytetrack",
+    "weights_provenance": "unset"
+  },
+  "dataset": {
+    "crop": {
+      "letterbox_value": 0,
+      "min_padding_px": 4.0,
+      "normalize": "minmax",
+      "output_size": [
+        128,
+        128
+      ],
+      "padding_fraction": 0.35,
+      "preserve_aspect_ratio": true,
+      "tail_margin_fraction": 0.06,
+      "window_um": 9.0
+    },
+    "licence": "generated locally by the user's dataset factory; synthetic, no third-party terms",
+    "name": "spermfactory synthetic morphology stills",
+    "official_split_preserved": "n/a (stable hash of scene_family_id, 70/15/15)",
+    "root": "/home/hannan/Downloads/morphology_class_grid/outputs/morph_train",
+    "skipped_no_aspect_observed": {
+      "test": 15,
+      "train": 82,
+      "valid": 18
+    },
+    "source": "datasets.adapters.spermfactory.SpermFactoryMorphologyAdapter",
+    "split_detail": {
+      "test": {
+        "image_size": [
+          128,
+          128
+        ],
+        "n": 263,
+        "n_abnormal": {
+          "acrosome": 48,
+          "head": 60,
+          "tail": 52,
+          "vacuole": 38
+        },
+        "n_unknown": {
+          "acrosome": 37,
+          "head": 4,
+          "tail": 82,
+          "vacuole": 115
+        },
+        "name": "test",
+        "prevalence": {
+          "acrosome": 0.21238938053097345,
+          "head": 0.23166023166023167,
+          "tail": 0.287292817679558,
+          "vacuole": 0.25675675675675674
+        }
+      },
+      "train": {
+        "image_size": [
+          128,
+          128
+        ],
+        "n": 1366,
+        "n_abnormal": {
+          "acrosome": 271,
+          "head": 304,
+          "tail": 270,
+          "vacuole": 172
+        },
+        "n_unknown": {
+          "acrosome": 156,
+          "head": 18,
+          "tail": 415,
+          "vacuole": 583
+        },
+        "name": "train",
+        "prevalence": {
+          "acrosome": 0.22396694214876034,
+          "head": 0.22551928783382788,
+          "tail": 0.28391167192429023,
+          "vacuole": 0.21966794380587484
+        }
+      },
+      "valid": {
+        "image_size": [
+          128,
+          128
+        ],
+        "n": 256,
+        "n_abnormal": {
+          "acrosome": 45,
+          "head": 46,
+          "tail": 55,
+          "vacuole": 24
+        },
+        "n_unknown": {
+          "acrosome": 34,
+          "head": 5,
+          "tail": 81,
+          "vacuole": 123
+        },
+        "name": "valid",
+        "prevalence": {
+          "acrosome": 0.20270270270270271,
+          "head": 0.18326693227091634,
+          "tail": 0.3142857142857143,
+          "vacuole": 0.18045112781954886
+        }
+      }
+    },
+    "splits": {
+      "test": 263,
+      "train": 1366,
+      "valid": 256
+    },
+    "unknown_labels_by_aspect": {
+      "test": {
+        "acrosome": 52,
+        "head": 19,
+        "tail": 97,
+        "vacuole": 130
+      },
+      "train": {
+        "acrosome": 238,
+        "head": 100,
+        "tail": 497,
+        "vacuole": 665
+      },
+      "valid": {
+        "acrosome": 52,
+        "head": 23,
+        "tail": 99,
+        "vacuole": 141
+      }
+    },
+    "weights_provenance": "synthetic-bootstrap"
+  },
+  "determinism": {
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "deterministic_requested": true,
+    "numpy_legacy": true,
+    "python_random": true,
+    "pythonhashseed_env": "<unset>",
+    "seed": 1234,
+    "torch": "2.13.0+cpu",
+    "torch_cuda_manual_seed_all": "no cuda device",
+    "torch_deterministic_algorithms": "true (warn_only)",
+    "torch_manual_seed": true
+  },
+  "duration_s": 876.125,
+  "failure": "",
+  "finished_utc": "2026-12-10T09:37:05+00:00",
+  "git": {
+    "branch": "fix/stage4-eval-findings",
+    "commit": "e6ff9fd04ccbb72aa0dce95bd3bf765214863ca5",
+    "commit_short": "e6ff9fd04ccb",
+    "describe": "e6ff9fd-dirty",
+    "dirty": true,
+    "dirty_files": [
+      "M configs/default.yaml",
+      " M src/sperm_sorting/config.py",
+      " M src/sperm_sorting/cropping/extractor.py",
+      " M src/sperm_sorting/morphology/model.py",
+      " M src/sperm_sorting/runtime/pipeline.py",
+      " M training/common/morphology_data.py",
+      " M training/eval_morphology.py",
+      " M training/train_morphology.py",
+      "?? STAGE4_EVALUATION_REPORT.md",
+      "?? STAGE4_EVALUATION_REPORT.pdf",
+      "?? datasets/adapters/spermfactory.py",
+      "?? eval_harness/",
+      "?? sperm_sorting_fixes.patch",
+      "?? tests/test_spermfactory_adapter.py"
+    ],
+    "repo_root": "/home/hannan/Documents/worklogs/sperm_sorting"
+  },
+  "hardware": {
+    "cpu_count": 12,
+    "cuda_available": false,
+    "device": "cpu",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "python": "3.13.5",
+    "torch": "2.13.0+cpu",
+    "torch_threads": 6,
+    "type": "cpu"
+  },
+  "metrics": {
+    "all_four_normal": {
+      "aspects": [
+        "head",
+        "acrosome",
+        "vacuole",
+        "tail"
+      ],
+      "confusion": {
+        "fn": 8,
+        "fp": 10,
+        "tn": 38,
+        "tp": 26
+      },
+      "definition": "predicted all-four-normal vs true all-four-normal; the positive class here is NORMAL-on-all-four, because that is what makes a sperm ai_eligible",
+      "f1_all_normal": 0.7428571428571429,
+      "joint_accuracy": 0.7804878048780488,
+      "mean_per_aspect_accuracy": 0.850609756097561,
+      "n": 82,
+      "note": "joint_accuracy is NOT mean_per_aspect_accuracy. The rule is a conjunction, so the four error rates compound; the two are reported together precisely so the gap between them is visible.",
+      "precision_all_normal": 0.7222222222222222,
+      "predicted_all_normal_rate": 0.43902439024390244,
+      "sensitivity_all_normal": 0.7647058823529411,
+      "specificity_all_normal": 0.7916666666666666,
+      "true_all_normal_rate": 0.4146341463414634
+    },
+    "calibrated": true,
+    "calibration_fit_metrics": {
+      "acrosome": {
+        "criterion_score": 0.6983050847457628,
+        "ece": 0.09993788399982999,
+        "mce": 0.42867839486144144,
+        "n_abnormal": 45.0,
+        "n_normal": 177.0,
+        "nll": 0.344073634142612,
+        "sensitivity": 0.8,
+        "specificity": 0.8983050847457628,
+        "temperature": 1.1982624691861963
+      },
+      "head": {
+        "criterion_score": 0.7963944856839873,
+        "ece": 0.08313313791941924,
+        "mce": 0.9044048152646836,
+        "n_abnormal": 46.0,
+        "n_normal": 205.0,
+        "nll": 0.24600806629453717,
+        "sensitivity": 0.8695652173913043,
+        "specificity": 0.926829268292683,
+        "temperature": 1.0983946432741332
+      },
+      "tail": {
+        "criterion_score": 0.25757575757575757,
+        "ece": 0.1841476572939367,
+        "mce": 0.35528542370523597,
+        "n_abnormal": 55.0,
+        "n_normal": 120.0,
+        "nll": 0.6427098133281121,
+        "sensitivity": 0.4909090909090909,
+        "specificity": 0.7666666666666667,
+        "temperature": 2.4022576658598807
+      },
+      "vacuole": {
+        "criterion_score": 0.7924311926605505,
+        "ece": 0.1346503741401203,
+        "mce": 0.6905920799542248,
+        "n_abnormal": 24.0,
+        "n_normal": 109.0,
+        "nll": 0.33091154633908715,
+        "sensitivity": 0.875,
+        "specificity": 0.9174311926605505,
+        "temperature": 1.390743695026699
+      }
+    },
+    "calibration_notes": {},
+    "checkpoint": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/best.pt",
+    "confusion": {
+      "acrosome": {
+        "column_order": [
+          "pred_normal",
+          "pred_abnormal"
+        ],
+        "fn": 9,
+        "fp": 18,
+        "matrix_true_by_pred": [
+          [
+            159,
+            18
+          ],
+          [
+            9,
+            36
+          ]
+        ],
+        "missed_abnormal": 9,
+        "row_order": [
+          "true_normal",
+          "true_abnormal"
+        ],
+        "threshold_p_abnormal": 0.5019309877058572,
+        "tn": 159,
+        "tp": 36
+      },
+      "head": {
+        "column_order": [
+          "pred_normal",
+          "pred_abnormal"
+        ],
+        "fn": 6,
+        "fp": 15,
+        "matrix_true_by_pred": [
+          [
+            190,
+            15
+          ],
+          [
+            6,
+            40
+          ]
+        ],
+        "missed_abnormal": 6,
+        "row_order": [
+          "true_normal",
+          "true_abnormal"
+        ],
+        "threshold_p_abnormal": 0.468097444072725,
+        "tn": 190,
+        "tp": 40
+      },
+      "tail": {
+        "column_order": [
+          "pred_normal",
+          "pred_abnormal"
+        ],
+        "fn": 28,
+        "fp": 28,
+        "matrix_true_by_pred": [
+          [
+            92,
+            28
+          ],
+          [
+            28,
+            27
+          ]
+        ],
+        "missed_abnormal": 28,
+        "row_order": [
+          "true_normal",
+          "true_abnormal"
+        ],
+        "threshold_p_abnormal": 0.553858714687208,
+        "tn": 92,
+        "tp": 27
+      },
+      "vacuole": {
+        "column_order": [
+          "pred_normal",
+          "pred_abnormal"
+        ],
+        "fn": 3,
+        "fp": 9,
+        "matrix_true_by_pred": [
+          [
+            100,
+            9
+          ],
+          [
+            3,
+            21
+          ]
+        ],
+        "missed_abnormal": 3,
+        "row_order": [
+          "true_normal",
+          "true_abnormal"
+        ],
+        "threshold_p_abnormal": 0.6528882510984543,
+        "tn": 100,
+        "tp": 21
+      }
+    },
+    "label_polarity": "logit=P(abnormal);target=mhsma_label_verbatim(0=normal,1=abnormal);flip=inference_adapter_only;v1",
+    "low_positive_warnings": [],
+    "per_aspect": {
+      "acrosome": {
+        "balanced_accuracy": 0.8491525423728814,
+        "ece": 0.09993788399982999,
+        "f1_abnormal": 0.7272727272727273,
+        "f1_normal": 0.9217391304347826,
+        "macro_f1": 0.824505928853755,
+        "mcc": 0.6543145437748719,
+        "n": 222.0,
+        "n_abnormal": 45.0,
+        "npv": 0.9464285714285714,
+        "pr_auc": 0.7731674239138216,
+        "precision": 0.6666666666666666,
+        "prevalence": 0.20270270270270271,
+        "roc_auc": 0.8858757062146893,
+        "sensitivity": 0.8,
+        "specificity": 0.8983050847457628,
+        "threshold": 0.5019309877058572
+      },
+      "head": {
+        "balanced_accuracy": 0.8981972428419936,
+        "ece": 0.08313313791941924,
+        "f1_abnormal": 0.7920792079207921,
+        "f1_normal": 0.9476309226932669,
+        "macro_f1": 0.8698550653070295,
+        "mcc": 0.7448600986475326,
+        "n": 251.0,
+        "n_abnormal": 46.0,
+        "npv": 0.9693877551020408,
+        "pr_auc": 0.8843429315489305,
+        "precision": 0.7272727272727273,
+        "prevalence": 0.18326693227091634,
+        "roc_auc": 0.9402969247083776,
+        "sensitivity": 0.8695652173913043,
+        "specificity": 0.926829268292683,
+        "threshold": 0.468097444072725
+      },
+      "macro": {
+        "balanced_accuracy": 0.8180883150832573,
+        "ece": 0.12546726333832656,
+        "f1_abnormal": 0.697009700970097,
+        "f1_normal": 0.8948582365524527,
+        "macro_f1": 0.7959339687612749,
+        "mcc": 0.5964685155337452,
+        "n": 781.0,
+        "n_abnormal": 170.0,
+        "npv": 0.9133391949012615,
+        "pr_auc": 0.7207292385608849,
+        "precision": 0.6462121212121211,
+        "prevalence": 0.22017661926972054,
+        "roc_auc": 0.8509013034077196,
+        "sensitivity": 0.7588685770750988,
+        "specificity": 0.8773080530914157,
+        "threshold": 0.5441938493910612
+      },
+      "tail": {
+        "balanced_accuracy": 0.6287878787878788,
+        "ece": 0.1841476572939367,
+        "f1_abnormal": 0.4909090909090909,
+        "f1_normal": 0.7666666666666667,
+        "macro_f1": 0.6287878787878788,
+        "mcc": 0.25757575757575757,
+        "n": 175.0,
+        "n_abnormal": 55.0,
+        "npv": 0.7666666666666667,
+        "pr_auc": 0.5097811574509586,
+        "precision": 0.4909090909090909,
+        "prevalence": 0.3142857142857143,
+        "roc_auc": 0.6431818181818182,
+        "sensitivity": 0.4909090909090909,
+        "specificity": 0.7666666666666667,
+        "threshold": 0.553858714687208
+      },
+      "vacuole": {
+        "balanced_accuracy": 0.8962155963302753,
+        "ece": 0.1346503741401203,
+        "f1_abnormal": 0.7777777777777778,
+        "f1_normal": 0.9433962264150944,
+        "macro_f1": 0.8605870020964361,
+        "mcc": 0.729123662136819,
+        "n": 133.0,
+        "n_abnormal": 24.0,
+        "npv": 0.970873786407767,
+        "pr_auc": 0.7156254413298284,
+        "precision": 0.7,
+        "prevalence": 0.18045112781954886,
+        "roc_auc": 0.9342507645259939,
+        "sensitivity": 0.875,
+        "specificity": 0.9174311926605505,
+        "threshold": 0.6528882510984543
+      }
+    },
+    "split": "valid",
+    "temperatures": {
+      "acrosome": 1.1982624691861963,
+      "head": 1.0983946432741332,
+      "tail": 2.4022576658598807,
+      "vacuole": 1.390743695026699
+    },
+    "threshold_space": "p_abnormal",
+    "thresholds_p_abnormal": {
+      "acrosome": 0.5019309877058572,
+      "head": 0.468097444072725,
+      "tail": 0.553858714687208,
+      "vacuole": 0.6528882510984543
+    },
+    "val_loss_at_best": 2.641912490129471,
+    "weights_provenance": "synthetic-bootstrap"
+  },
+  "model": {
+    "aspects": [
+      "head",
+      "acrosome",
+      "vacuole",
+      "tail"
+    ],
+    "backbone": "mobilenetv3_small",
+    "backbone_width": 32,
+    "dropout": 0.2,
+    "feature_dim": 576,
+    "hidden_dim": 128,
+    "in_channels": 1,
+    "input_size": [
+      128,
+      128
+    ],
+    "label_polarity": "logit=P(abnormal);target=mhsma_label_verbatim(0=normal,1=abnormal);flip=inference_adapter_only;v1",
+    "loss": "sum of four BCEWithLogits terms, per-aspect pos_weight",
+    "n_parameters": 1223684,
+    "pos_weight": {
+      "acrosome": 3.4649446494464944,
+      "head": 3.4342105263157894,
+      "tail": 2.522222222222222,
+      "vacuole": 3.552325581395349
+    },
+    "train_prevalence": {
+      "acrosome": 0.22396694214876034,
+      "head": 0.22551928783382788,
+      "tail": 0.28391167192429023,
+      "vacuole": 0.21966794380587484
+    },
+    "uncertainty_weighting": false
+  },
+  "notes": [
+    "Calibration (temperature and thresholds) was fitted on the VALIDATION split. The test split was not used for any fitting decision.",
+    "configs still point morphology.weights at null; set it to /home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/best.pt (and keep /home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/calibration.json beside it) to use these weights at runtime."
+  ],
+  "packages": {
+    "PIL": "12.2.0",
+    "cv2": "5.0.0",
+    "matplotlib": "3.11.1",
+    "numpy": "2.4.4",
+    "pydantic": "2.13.4",
+    "python": "3.13.5",
+    "scipy": "1.18.0",
+    "sklearn": "1.9.0",
+    "sperm_sorting": "0.1.0",
+    "tensorboard": "2.21.0",
+    "torch": "2.13.0+cpu",
+    "torchvision": "0.28.0+cpu",
+    "training_harness": "1.0.0",
+    "yaml": "6.0.3"
+  },
+  "schema_version": "1",
+  "script": "train_morphology",
+  "started_utc": "2026-12-10T09:22:29+00:00",
+  "status": "completed",
+  "training": {
+    "amp": {
+      "device_type": "cpu",
+      "dtype": null,
+      "enabled": false,
+      "grad_scaler": false,
+      "reason": "not requested",
+      "requested": false
+    },
+    "augmentation": {
+      "blur_p": 0.25,
+      "brightness": 0.1,
+      "contrast": 0.1,
+      "enabled": true,
+      "excluded": [
+        "elastic_deformation (changes head axis ratio = the head label)",
+        "aggressive_scaling (changes head size = the head label)",
+        "cutout_over_head (erases acrosome/vacuole evidence)",
+        "colour_jitter (monochrome sensor)",
+        "mixup/cutmix (undefined for the conjunctive all-four-normal rule)"
+      ],
+      "flip_horizontal_p": 0.5,
+      "flip_vertical_p": 0.5,
+      "max_blur_sigma": 0.6,
+      "max_rotation_deg": 15.0
+    },
+    "batch_size": 32,
+    "clip_grad_norm": 5.0,
+    "early_stop": {
+      "best": 0.7959339687612749,
+      "best_epoch": 69,
+      "epochs_without_improvement": 11,
+      "min_delta": 0.0,
+      "mode": "max",
+      "patience": 0,
+      "reason": "",
+      "stopped_early": false
+    },
+    "epochs_completed": 80,
+    "epochs_requested": 80,
+    "global_steps": 3440,
+    "lr": 0.001,
+    "optimizer": "AdamW",
+    "schedule": "cosine",
+    "select_metric": "macro_f1",
+    "steps_per_epoch": 43,
+    "tensorboard": {
+      "dropped_nonfinite": 0,
+      "enabled": false,
+      "log_dir": "/home/hannan/Documents/worklogs/sperm_sorting/runs/morph_window9/tensorboard",
+      "unavailable_reason": "disabled by the caller"
+    },
+    "threshold_criterion": "youden",
+    "total_steps": 3440,
+    "validation_threshold_policy": "per-aspect thresholds re-fitted on the validation split every epoch by 'youden'; mildly optimistic, see the module docstring. Threshold-free ROC-AUC and PR-AUC are reported alongside.",
+    "wall_clock_s": 862.998,
+    "warmup_steps": 43,
+    "weight_decay": 0.0001
+  }
+}

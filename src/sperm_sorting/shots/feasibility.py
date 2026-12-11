@@ -161,8 +161,9 @@ def assess_feasibility(
         WHO 6th-edition morphometry: head 4.1 um median, whole cell ~53 um.
     """
     optical = cfg.calibration.optical
-    measured = optical.calibrated and optical.um_per_px is not None
-    um_per_px = optical.um_per_px if measured else optical.nominal_um_per_px
+    measured_upp = optical.um_per_px if optical.calibrated else None
+    measured = measured_upp is not None
+    um_per_px: float = measured_upp if measured_upp is not None else optical.nominal_um_per_px
 
     roi = cfg.preprocess.roi
     if roi is not None:

@@ -1,0 +1,92 @@
+{
+  "aspects": [
+    "head",
+    "acrosome",
+    "vacuole",
+    "tail"
+  ],
+  "created_utc": "2026-12-10T09:37:05+00:00",
+  "criterion": "youden",
+  "fitted_on": "spermfactory synthetic morphology stills:valid",
+  "label_polarity": "logit=P(abnormal);target=mhsma_label_verbatim(0=normal,1=abnormal);flip=inference_adapter_only;v1",
+  "metrics": {
+    "acrosome": {
+      "criterion_score": 0.6983050847457628,
+      "ece": 0.09993788399982999,
+      "mce": 0.42867839486144144,
+      "n_abnormal": 45.0,
+      "n_normal": 177.0,
+      "nll": 0.344073634142612,
+      "sensitivity": 0.8,
+      "specificity": 0.8983050847457628,
+      "temperature": 1.1982624691861963
+    },
+    "head": {
+      "criterion_score": 0.7963944856839873,
+      "ece": 0.08313313791941924,
+      "mce": 0.9044048152646836,
+      "n_abnormal": 46.0,
+      "n_normal": 205.0,
+      "nll": 0.24600806629453717,
+      "sensitivity": 0.8695652173913043,
+      "specificity": 0.926829268292683,
+      "temperature": 1.0983946432741332
+    },
+    "tail": {
+      "criterion_score": 0.25757575757575757,
+      "ece": 0.1841476572939367,
+      "mce": 0.35528542370523597,
+      "n_abnormal": 55.0,
+      "n_normal": 120.0,
+      "nll": 0.6427098133281121,
+      "sensitivity": 0.4909090909090909,
+      "specificity": 0.7666666666666667,
+      "temperature": 2.4022576658598807
+    },
+    "vacuole": {
+      "criterion_score": 0.7924311926605505,
+      "ece": 0.1346503741401203,
+      "mce": 0.6905920799542248,
+      "n_abnormal": 24.0,
+      "n_normal": 109.0,
+      "nll": 0.33091154633908715,
+      "sensitivity": 0.875,
+      "specificity": 0.9174311926605505,
+      "temperature": 1.390743695026699
+    }
+  },
+  "model_id": "mobilenetv3_small-spermfactory-seed1234",
+  "n_samples": {
+    "acrosome": 222,
+    "head": 251,
+    "tail": 175,
+    "vacuole": 133
+  },
+  "notes": {},
+  "schema_version": "1",
+  "temperatures": {
+    "acrosome": 1.1982624691861963,
+    "head": 1.0983946432741332,
+    "tail": 2.4022576658598807,
+    "vacuole": 1.390743695026699
+  },
+  "threshold_space": "p_abnormal",
+  "thresholds": {
+    "acrosome": 0.5019309877058572,
+    "head": 0.468097444072725,
+    "tail": 0.553858714687208,
+    "vacuole": 0.6528882510984543
+  },
+  "crop": {
+    "window_um": 9.0,
+    "padding_fraction": 0.35,
+    "min_padding_px": 4.0,
+    "output_size": [
+      128,
+      128
+    ],
+    "preserve_aspect_ratio": true,
+    "letterbox_value": 0,
+    "normalize": "minmax"
+  }
+}

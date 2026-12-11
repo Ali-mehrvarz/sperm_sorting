@@ -1,0 +1,93 @@
+{
+  "aspects": [
+    "head",
+    "acrosome",
+    "vacuole",
+    "tail"
+  ],
+  "created_utc": "2026-12-11T00:01:35+00:00",
+  "criterion": "youden",
+  "crop": {
+    "back_um": 4.0,
+    "kind": "tail",
+    "length_um": 64.0,
+    "n_directions": 72,
+    "output_size": [
+      128,
+      256
+    ],
+    "search_max_um": 12.0,
+    "search_min_um": 3.0,
+    "width_um": 32.0
+  },
+  "fitted_on": "spermfactory synthetic morphology stills:valid",
+  "label_polarity": "logit=P(abnormal);target=mhsma_label_verbatim(0=normal,1=abnormal);flip=inference_adapter_only;v1",
+  "metrics": {
+    "acrosome": {
+      "criterion_score": 0.5657250470809791,
+      "ece": 0.09185071933073417,
+      "mce": 0.37348235419441855,
+      "n_abnormal": 45.0,
+      "n_normal": 177.0,
+      "nll": 0.3841675111737753,
+      "sensitivity": 0.6222222222222222,
+      "specificity": 0.943502824858757,
+      "temperature": 1.3338168452048642
+    },
+    "head": {
+      "criterion_score": 0.6366914103923649,
+      "ece": 0.16511484794807083,
+      "mce": 0.4308210683276737,
+      "n_abnormal": 46.0,
+      "n_normal": 205.0,
+      "nll": 0.4305824302180406,
+      "sensitivity": 0.7391304347826086,
+      "specificity": 0.8975609756097561,
+      "temperature": 1.0481362045427391
+    },
+    "tail": {
+      "criterion_score": 0.937121212121212,
+      "ece": 0.04961182762525799,
+      "mce": 0.850457827546459,
+      "n_abnormal": 55.0,
+      "n_normal": 120.0,
+      "nll": 0.15728241885196026,
+      "sensitivity": 0.9454545454545454,
+      "specificity": 0.9916666666666667,
+      "temperature": 1.1667718198972479
+    },
+    "vacuole": {
+      "criterion_score": 0.30160550458715596,
+      "ece": 0.2382662678470395,
+      "mce": 0.5726815477697911,
+      "n_abnormal": 24.0,
+      "n_normal": 109.0,
+      "nll": 0.5927748513583581,
+      "sensitivity": 0.375,
+      "specificity": 0.926605504587156,
+      "temperature": 2.864968637351497
+    }
+  },
+  "model_id": "mobilenetv3_small-spermfactory_tail-seed1234",
+  "n_samples": {
+    "acrosome": 222,
+    "head": 251,
+    "tail": 175,
+    "vacuole": 133
+  },
+  "notes": {},
+  "schema_version": "1",
+  "temperatures": {
+    "acrosome": 1.3338168452048642,
+    "head": 1.0481362045427391,
+    "tail": 1.1667718198972479,
+    "vacuole": 2.864968637351497
+  },
+  "threshold_space": "p_abnormal",
+  "thresholds": {
+    "acrosome": 0.4583345204837114,
+    "head": 0.6322578232230953,
+    "tail": 0.8722179203892352,
+    "vacuole": 0.6247798802387199
+  }
+}

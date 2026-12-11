@@ -106,6 +106,19 @@ def _warn_on_backend_mismatch(cfg: DetectionConfig) -> None:
         )
 
 
+def _checkpoint_arch_kwargs(torch: Any, weights: Any) -> dict[str, Any]:
+    """``arch_kwargs`` stored in a training checkpoint, or ``{}``."""
+    if weights is None:
+        return {}
+    try:
+        payload = torch.load(str(weights), map_location="cpu", weights_only=True)
+    except Exception:  # unreadable here; load_weights reports it properly
+        return {}
+    if isinstance(payload, dict) and isinstance(payload.get("arch_kwargs"), dict):
+        return dict(payload["arch_kwargs"])
+    return {}
+
+
 def build_detector(cfg: DetectionConfig, seed: int = _DEFAULT_SEED) -> Detector:
     """Construct the detector described by ``cfg``.
 
@@ -160,16 +173,24 @@ def build_detector(cfg: DetectionConfig, seed: int = _DEFAULT_SEED) -> Detector:
     # fork_rng keeps weight initialisation reproducible without stomping on the
     # global RNG: a training script that builds a detector mid-run must not
     # have its own data shuffling silently reseeded.
+    # A checkpoint written by training/train_detector.py records the network
+    # hyper-parameters it was trained with (``arch_kwargs``). Building the
+    # network from library defaults instead makes every checkpoint trained
+    # with non-default widths (train_detector's own default is width=16, the
+    # library's 32) fail to load with a state_dict size mismatch.
+    arch_kwargs = _checkpoint_arch_kwargs(torch, cfg.weights)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(int(seed))
         if architecture == "todcnn":
-            from .todcnn import TodCnnDetector
+            from .todcnn import TodCnnDetector, TodCnnNet
 
-            detector: Detector = TodCnnDetector(cfg)
+            tod_net = TodCnnNet(**arch_kwargs) if arch_kwargs else None
+            detector: Detector = TodCnnDetector(cfg, net=tod_net)
         else:
-            from .p2net import P2NetDetector
+            from .p2net import P2Net, P2NetDetector
 
-            detector = P2NetDetector(cfg)
+            p2_net = P2Net(**arch_kwargs) if arch_kwargs else None
+            detector = P2NetDetector(cfg, net=p2_net)
 
     if cfg.weights is not None:
         detector.load_weights(cfg.weights)  # type: ignore[attr-defined]

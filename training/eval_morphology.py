@@ -89,6 +89,8 @@ from training.common.morphology_data import (  # noqa: E402
     SOURCE_KINDS,
     SPLIT_NAMES,
     MorphologyArrayDataset,
+    fully_known,
+    known_per_aspect,
     load_morphology_source,
 )
 from training.common.morphology_report import (  # noqa: E402
@@ -277,6 +279,7 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
         n_valid=args.n_valid,
         n_test=args.n_test,
         image_size=image_edge,
+        crop=cfg.crop,
     )
     split = source.splits[args.split]
     reserved = {"name", "licence", "source", "splits"}
@@ -299,15 +302,21 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
     )
 
     # --- inference -------------------------------------------------------
-    logits, labels = collect_logits(model=model, loader=loader, device=device)
+    raw_logits, raw_labels = collect_logits(model=model, loader=loader, device=device)
+    # Per-aspect metrics on observed labels only; the conjunctive rule below
+    # needs all four labels, so it is scored on fully-labelled crops only.
+    logits, labels = known_per_aspect(raw_logits, raw_labels)
+    joint_logits, joint_labels = fully_known(raw_logits, raw_labels)
 
     if bundle is not None:
         probabilities = bundle.apply(logits)
+        joint_probabilities = bundle.apply(joint_logits)
         thresholds = dict(bundle.thresholds)
         operating_point = f"calibrated bundle: {bundle_path}"
         temperatures = dict(bundle.temperatures)
     else:
         probabilities = {name: sigmoid(values) for name, values in logits.items()}
+        joint_probabilities = {n: sigmoid(v) for n, v in joint_logits.items()}
         thresholds = dict.fromkeys(MORPHOLOGY_ASPECTS, 0.5)
         temperatures = dict.fromkeys(MORPHOLOGY_ASPECTS, 1.0)
         operating_point = (
@@ -330,7 +339,7 @@ def _run(args: Any, common: Any, record: ExperimentRecord) -> None:
             )
 
     confusion = per_aspect_confusion(labels, probabilities, thresholds)
-    joint = all_four_normal_agreement(labels, probabilities, thresholds)
+    joint = all_four_normal_agreement(joint_labels, joint_probabilities, thresholds)
     warnings = low_positive_warnings(labels, args.split, minimum=int(args.min_positive))
 
     plot_paths: dict[str, str] = {}

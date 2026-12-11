@@ -353,11 +353,23 @@ class MorphologyLoss(nn.Module):
                     f"aspect '{name}': target shape {tuple(target.shape)} does not "
                     f"match logit shape {tuple(logit.shape)}"
                 )
-            out[name] = nn.functional.binary_cross_entropy_with_logits(
-                logit,
-                target,
-                pos_weight=getattr(self, f"pos_weight_{name}"),
-            )
+            # Targets < 0 mean "not observable": excluded, never read as a class.
+            known = target >= 0
+            if bool(known.all()):
+                out[name] = nn.functional.binary_cross_entropy_with_logits(
+                    logit,
+                    target,
+                    pos_weight=getattr(self, f"pos_weight_{name}"),
+                )
+            elif bool(known.any()):
+                out[name] = nn.functional.binary_cross_entropy_with_logits(
+                    logit[known],
+                    target[known],
+                    pos_weight=getattr(self, f"pos_weight_{name}"),
+                )
+            else:
+                # Keeps the graph connected so backward() still works.
+                out[name] = logit.sum() * 0.0
         return out
 
     def forward(

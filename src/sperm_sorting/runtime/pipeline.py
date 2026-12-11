@@ -43,9 +43,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..config import AppConfig
-from ..cropping.extractor import CropExtractor
+from ..cropping.extractor import CropExtractor, crop_signature
+from ..cropping.tail import TailCropper, tail_crop_signature
 from ..decision.engine import Decision, DecisionEngine
 from ..detection.base import Detector
+from ..errors import ConfigurationError
 from ..monitoring.audit import AuditLogger
 from ..monitoring.health import HealthMonitor
 from ..monitoring.metrics import RuntimeMetrics
@@ -109,8 +111,11 @@ class Pipeline:
         health: HealthMonitor | None = None,
         frame_width: int | None = None,
         frame_height: int | None = None,
+        tail_morphology: BaseMorphologyEngine | None = None,
     ) -> None:
         self.cfg = cfg
+        #: Optional separate tail model; its tail result replaces the main one.
+        self.tail_morphology = tail_morphology
         self.clock = clock or MonotonicClock()
         self.detector = detector
         self.tracker = tracker
@@ -127,13 +132,33 @@ class Pipeline:
             cfg.motion.flow_correction
         )
         self.selector = BestFrameSelector(cfg.best_frame)
-        self.cropper = CropExtractor(cfg.crop)
+        optical = cfg.calibration.optical
+        self.cropper = CropExtractor(
+            cfg.crop, um_per_px=optical.um_per_px if optical.calibrated else None
+        )
+        self._check_crop_matches_model(morphology)
+        self.tail_cropper: TailCropper | None = None
+        if tail_morphology is not None:
+            self.tail_cropper = TailCropper(
+                cfg.crop.tail, um_per_px=optical.um_per_px if optical.calibrated else None
+            )
+            self._check_crop_matches_model(
+                tail_morphology, runtime=tail_crop_signature(cfg.crop.tail)
+            )
         self.decider = DecisionEngine(cfg.decision)
 
         roi = cfg.preprocess.roi
         width = roi[2] if roi else (frame_width or cfg.acquisition.synthetic.width)
         height = roi[3] if roi else (frame_height or cfg.acquisition.synthetic.height)
         self.gate = CountingGate(cfg.shots.gate, width, height)
+        # Without an ROI or explicit size the gate above was placed using the
+        # *synthetic* source's width (1920 px by default). For a replayed video
+        # or a camera with a different size that puts the gate line outside
+        # the frame, so no track is ever counted and no shot is ever decided.
+        # Re-place it from the first real frame instead.
+        self._gate_size_known = roi is not None or (
+            frame_width is not None and frame_height is not None
+        )
         self.shots = ShotManager(cfg.shots, cfg.morphology.deadline_ms / 1000.0)
 
         # Frames must outlive the moment they are processed, because best-frame
@@ -178,6 +203,8 @@ class Pipeline:
             return result
         packet = gated
         self.last_frame = packet
+        if not self._gate_size_known:
+            self._place_gate(packet)
 
         self.frames.put(packet)
 
@@ -249,6 +276,43 @@ class Pipeline:
         self._evict_old_frames(packet.frame_id)
         self.metrics.on_frame_processed()
         return result
+
+    def _check_crop_matches_model(
+        self,
+        morphology: BaseMorphologyEngine | None,
+        runtime: dict[str, Any] | None = None,
+    ) -> None:
+        """Refuse to serve a model crops cut differently from its training crops.
+
+        Only possible when the model's calibration bundle recorded its crop
+        settings (models trained on runtime-cut crops do; MHSMA ones cannot).
+        """
+        calibration = getattr(morphology, "calibration", None)
+        trained = dict(getattr(calibration, "crop", None) or {})
+        if not trained:
+            return
+        if runtime is None:
+            runtime = crop_signature(self.cfg.crop)
+        diff = {
+            key: (trained.get(key), runtime[key])
+            for key in runtime
+            if key in trained and trained.get(key) != runtime[key]
+        }
+        if diff:
+            details = ", ".join(f"{k}: trained {a!r} vs runtime {b!r}" for k, (a, b) in diff.items())
+            raise ConfigurationError(
+                "the morphology model was trained on crops cut with different "
+                f"settings than crop.* in this config ({details}). It would see "
+                "differently scaled heads and its outputs would be meaningless. "
+                "Set crop.* to the trained values or retrain with this config."
+            )
+
+    def _place_gate(self, packet: FramePacket) -> None:
+        """Size the counting gate from the first accepted frame."""
+        height, width = packet.image.shape[:2]
+        if self.gate.n_crossings == 0:
+            self.gate = CountingGate(self.cfg.shots.gate, int(width), int(height))
+        self._gate_size_known = True
 
     def _advance_time_only(self, packet: FramePacket, result: FrameResult) -> None:
         """Keep time-driven machinery running through an unusable frame."""
@@ -348,6 +412,13 @@ class Pipeline:
             track.morphology = self.morphology.evaluate_track(
                 track, crop_image, deadline
             )
+            if (
+                self.tail_morphology is not None
+                and track.morphology.status is MorphologyStatus.COMPLETE
+            ):
+                track.morphology = self._evaluate_tail(
+                    track, frame, candidate.box, deadline, track.morphology
+                )
 
         status = track.morphology.status
         if status is MorphologyStatus.COMPLETE:
@@ -361,6 +432,69 @@ class Pipeline:
             track.evaluation_complete = False
 
         self._resolve(track)
+
+    def _evaluate_tail(
+        self,
+        track: TrackRecord,
+        frame: FramePacket,
+        box: Any,
+        deadline: float,
+        main: MorphologyResult,
+    ) -> MorphologyResult:
+        """Judge the tail with the tail model and splice it into ``main``.
+
+        Any failure (strip mostly out of frame, tail model failed or late)
+        returns a failed result, so the sperm cannot be all-four-normal; the
+        main model's aspects are kept in ``meta`` for the audit trail.
+        """
+        assert self.tail_cropper is not None and self.tail_morphology is not None
+        center = (0.5 * (box.x1 + box.x2), 0.5 * (box.y1 + box.y2))
+        main_p = {
+            a.name: float(a.p_normal) for a in main.aspects if a is not None
+        }
+
+        def fail(status: MorphologyStatus, reason: str, **extra: Any) -> MorphologyResult:
+            result = MorphologyResult.failed(
+                track.track_id, status, reason, frame_id=main.frame_id
+            )
+            result.model_id = main.model_id
+            result.weights_provenance = main.weights_provenance
+            result.latency_ms = main.latency_ms
+            result.meta = {**main.meta, "main_model_p_normal": main_p, **extra}
+            return result
+
+        try:
+            strip = self.tail_cropper.crop(frame.image, center)
+        except Exception as exc:  # calibration missing, degenerate frame, ...
+            return fail(MorphologyStatus.NO_VALID_CROP, f"tail strip: {type(exc).__name__}: {exc}")
+        tail_meta = {
+            "tail_direction_deg": strip.direction_deg,
+            "tail_direction_contrast": strip.direction_contrast,
+            "tail_in_frame_fraction": strip.in_frame_fraction,
+        }
+        if strip.in_frame_fraction < self.cfg.crop.tail.min_in_frame_fraction:
+            return fail(
+                MorphologyStatus.NO_VALID_CROP,
+                f"only {strip.in_frame_fraction:.0%} of the tail strip is inside the "
+                "frame, so the tail cannot be judged",
+                **tail_meta,
+            )
+        tail_result = self.tail_morphology.evaluate_track(track, strip.image, deadline)
+        if tail_result.status is not MorphologyStatus.COMPLETE or tail_result.tail is None:
+            return fail(
+                tail_result.status,
+                f"tail model: {tail_result.failure_reason or 'no tail result'}",
+                **tail_meta,
+            )
+        main.tail = tail_result.tail
+        main.latency_ms += tail_result.latency_ms
+        main.meta = {
+            **main.meta,
+            **tail_meta,
+            "tail_model_id": tail_result.model_id,
+            "main_model_tail_p_normal": main_p.get("tail"),
+        }
+        return main
 
     def _resolve(self, track: TrackRecord) -> None:
         """Compute eligibility and tell the shot manager this member is done."""
@@ -456,15 +590,19 @@ class Pipeline:
         now = packet.capture_time_s if packet else self.clock.now()
         frame_id = packet.frame_id if packet else self.frame_count
 
+        # The last flow estimate still describes the fluid these tracks were
+        # in. Passing None here graded every track alive at shutdown as
+        # UNDETERMINED ("flow correction configured but no estimate").
+        flow = self.flow_estimator.current_vector()
         for track in self.tracker.finished_tracks():
-            self._finalise_track(track, None)
+            self._finalise_track(track, flow)
 
         # Tracks still alive at shutdown have been gated but never finalised;
         # resolve them so their shots are not left waiting on a deadline that
         # will never be fed.
         for track in self.tracker.all_tracks():
             if track.shot_id is not None and track.morphology is None:
-                self._finalise_track(track, None)
+                self._finalise_track(track, flow)
 
         self.shots.flush(now, frame_id)
         for shot in self.shots.drain_pending(now, self.tracks_by_id):

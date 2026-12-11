@@ -1,0 +1,201 @@
+{
+  "best_epoch": 7,
+  "best_metric": 0.9577600581520964,
+  "final_validation": {
+    "ap50": 0.9486632523015087,
+    "ap75": 0.4382030631342998,
+    "ap_definition": "COCO-style: global score ranking, per-frame greedy IoU matching with ground truth consumed on match, 101-point recall grid with a precision envelope. pycocotools is not used.",
+    "ap_per_iou": {
+      "0.50": {
+        "ap": 0.9486632523015087,
+        "final_precision": 0.994098712446352,
+        "final_recall": 0.9507439712673166,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.5,
+        "n_false_positive": 11,
+        "n_predictions": 1864,
+        "n_true_positive": 1853,
+        "n_truth": 1949
+      },
+      "0.55": {
+        "ap": 0.9322773914860137,
+        "final_precision": 0.9833690987124464,
+        "final_recall": 0.9404822986146741,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.55,
+        "n_false_positive": 31,
+        "n_predictions": 1864,
+        "n_true_positive": 1833,
+        "n_truth": 1949
+      },
+      "0.60": {
+        "ap": 0.8960280542556406,
+        "final_precision": 0.9640557939914163,
+        "final_recall": 0.9220112878399179,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.6,
+        "n_false_positive": 67,
+        "n_predictions": 1864,
+        "n_true_positive": 1797,
+        "n_truth": 1949
+      },
+      "0.65": {
+        "ap": 0.8380710919640282,
+        "final_precision": 0.9329399141630901,
+        "final_recall": 0.892252437147255,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.65,
+        "n_false_positive": 125,
+        "n_predictions": 1864,
+        "n_true_positive": 1739,
+        "n_truth": 1949
+      },
+      "0.70": {
+        "ap": 0.6990433380455112,
+        "final_precision": 0.8487124463519313,
+        "final_recall": 0.8116983068240123,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.7,
+        "n_false_positive": 282,
+        "n_predictions": 1864,
+        "n_true_positive": 1582,
+        "n_truth": 1949
+      },
+      "0.75": {
+        "ap": 0.4382030631342998,
+        "final_precision": 0.6668454935622318,
+        "final_recall": 0.637762955361724,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.75,
+        "n_false_positive": 621,
+        "n_predictions": 1864,
+        "n_true_positive": 1243,
+        "n_truth": 1949
+      },
+      "0.80": {
+        "ap": 0.1710871796481449,
+        "final_precision": 0.4125536480686695,
+        "final_recall": 0.39456131349409956,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.8,
+        "n_false_positive": 1095,
+        "n_predictions": 1864,
+        "n_true_positive": 769,
+        "n_truth": 1949
+      },
+      "0.85": {
+        "ap": 0.033214351292755497,
+        "final_precision": 0.1781115879828326,
+        "final_recall": 0.17034376603386353,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.85,
+        "n_false_positive": 1532,
+        "n_predictions": 1864,
+        "n_true_positive": 332,
+        "n_truth": 1949
+      },
+      "0.90": {
+        "ap": 0.0016629188454017868,
+        "final_precision": 0.03540772532188841,
+        "final_recall": 0.03386351975371986,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.9,
+        "n_false_positive": 1798,
+        "n_predictions": 1864,
+        "n_true_positive": 66,
+        "n_truth": 1949
+      },
+      "0.95": {
+        "ap": 6.306363120388472e-05,
+        "final_precision": 0.001609442060085837,
+        "final_recall": 0.0015392508978963571,
+        "interpolation": "COCO 101-point recall grid with a precision envelope",
+        "iou_threshold": 0.95,
+        "n_false_positive": 1861,
+        "n_predictions": 1864,
+        "n_true_positive": 3,
+        "n_truth": 1949
+      }
+    },
+    "counting": {
+      "frames_exact": 107,
+      "max_absolute_error": 3.0,
+      "mean_absolute_error": 0.4722222222222222,
+      "mean_absolute_percentage_error": 0.043888888888888894,
+      "mean_predicted_count": 10.355555555555556,
+      "mean_signed_error": -0.4722222222222222,
+      "mean_true_count": 10.827777777777778,
+      "n_frames": 180,
+      "note": "mean_signed_error is the one that matters: the shot denominator is a count, so a systematic offset biases every accept ratio the same way",
+      "rmse": 0.7852812659593165
+    },
+    "debris": {
+      "available": false,
+      "n_debris_annotations": 0,
+      "reason": "the ground truth contains no non-sperm annotations, so a debris false positive cannot be distinguished from a background one. Reporting 0.0 here would be a claim rather than a measurement."
+    },
+    "map50_95": 0.49583137046045095,
+    "operating_point": {
+      "f1": 0.971938106477839,
+      "fn": 96,
+      "fp": 11,
+      "iou_threshold": 0.5,
+      "precision": 0.994098712446352,
+      "recall": 0.9507439712673166,
+      "score_threshold": 0.3,
+      "tp": 1853
+    },
+    "small_objects": {
+      "n_large": 0,
+      "n_small": 1949,
+      "note": "recall_small is the number the architecture choice has to justify; aggregate recall can be carried by a few large clumps",
+      "recall_large": NaN,
+      "recall_small": 0.9507439712673166,
+      "small_area_definition": "COCO's 32x32 convention; a threshold, not a measurement",
+      "small_area_px": 1024.0
+    }
+  },
+  "leakage_check": {
+    "checker": "training.common.detection_data.assert_no_video_leakage",
+    "counts": {
+      "test": 1,
+      "train": 6,
+      "valid": 1
+    },
+    "passed": true,
+    "splits": {
+      "test": [
+        "2"
+      ],
+      "train": [
+        "0",
+        "1",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      "valid": [
+        "3"
+      ]
+    }
+  },
+  "select_metric": "val_ap50",
+  "video_splits": {
+    "test": [
+      "2"
+    ],
+    "train": [
+      "5",
+      "6",
+      "7",
+      "0",
+      "4",
+      "1"
+    ],
+    "valid": [
+      "3"
+    ]
+  },
+  "weights_provenance": "public-research-baseline"
+}

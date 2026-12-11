@@ -355,6 +355,12 @@ class TrackingConfig(_Base):
     low_score_threshold: float = 0.15
     #: IoU below which an association is refused.
     match_iou_threshold: float = 0.20
+    #: Boxes smaller than this (px, per side) are enlarged about their centre
+    #: for *association only*. IoU between consecutive detections of a small,
+    #: fast object is ~0 (an 8x5 px head moving 6 px/frame), so without this
+    #: every frame spawns a new track. Stored boxes, crops and kinematics are
+    #: unchanged. 0 disables. Has no effect on heads already larger than it.
+    association_min_box_px: float = 24.0
     #: Second-pass IoU, deliberately looser.
     second_match_iou_threshold: float = 0.35
     #: Frames a confirmed track may go unmatched before removal. At 160 FPS,
@@ -415,6 +421,20 @@ class FlowCorrectionConfig(_Base):
     robust_min_tracks: int = 8
     #: Exponential smoothing factor for the running flow estimate.
     robust_smoothing: float = 0.15
+    #: Robust mode: how long the last good estimate may be reused on frames
+    #: with fewer than ``robust_min_tracks`` tracers. Bulk flow changes on the
+    #: timescale of seconds; without this hold-over every track that happens
+    #: to finish on a sparse frame (and every track finalised at shutdown) is
+    #: graded UNDETERMINED even though a valid estimate exists.
+    robust_max_stale_s: float = 1.0
+    #: Robust mode: each tracer's velocity is its net displacement over this
+    #: much of its recent observed history, not a two-frame difference. With
+    #: ~1 px of detector jitter a two-frame velocity carries ~fps px/s of noise
+    #: (60 px/s at 60 FPS, more than the bulk flow itself), and picking the
+    #: *slowest* quantile of noisy samples systematically under-estimates the
+    #: flow: on stage4 vid-000003 it came out at ~55% of the truth and every
+    #: drifting immotile cell was graded slowly progressive.
+    robust_velocity_window_s: float = 0.25
 
     @model_validator(mode="after")
     def _check_mode(self) -> FlowCorrectionConfig:
@@ -470,7 +490,16 @@ class MotilityThresholds(_Base):
     #: LIN floor is *stricter* than WHO and is this implementation's choice,
     #: not a WHO criterion. It exists to exclude cells that are fast but
     #: circling tightly. Set to 0.0 to follow WHO's wording literally.
-    min_lin_for_progressive: float = 0.35
+    min_lin_for_progressive: float = 0.0
+    #: Straightness floor (STR = VSL / VAP) for progressive grades. STR is the
+    #: CASA measure of "is the cell going somewhere": it is computed against
+    #: the smoothed average path, so the normal lateral head displacement
+    #: (ALH) and the frame rate do not drag it down the way they drag LIN
+    #: (= VSL / VCL). A LIN floor of 0.35 demoted 23 of 28 slowly progressive
+    #: and 5 of 27 rapidly progressive cells on the stage4 synthetic set
+    #: (60 FPS, ALH ~3 um), and would demote more at 160 FPS where VCL rises.
+    #: Set to 0.0 to disable.
+    min_str_for_progressive: float = 0.5
     #: Temperature the sample was actually held at. WHO section 2.4.6 requires
     #: 37 C because velocity is temperature-dependent; a run at any other
     #: temperature is flagged in the audit log as non-WHO-comparable.
@@ -608,8 +637,52 @@ class BestFrameConfig(_Base):
         return self
 
 
+class TailCropConfig(_Base):
+    """Rotated strip along the tail, for the separate tail model.
+
+    The tail direction is estimated from the image (the ray leaving the head
+    that differs most from the background), the same way in training and at
+    run time. The strip then runs from ``back_um`` behind the head centre to
+    ``length_um - back_um`` along the tail, ``width_um`` wide, rotated so the
+    tail points to +x. Needs optical calibration.
+    """
+
+    length_um: float = 64.0
+    width_um: float = 32.0
+    back_um: float = 4.0
+    #: ``(h, w)``; ``length_um / width_um`` must equal ``w / h`` (square pixels).
+    output_size: tuple[int, int] = (128, 256)
+    #: Radial band, from the head centre, searched for the tail direction.
+    search_min_um: float = 3.0
+    search_max_um: float = 12.0
+    n_directions: int = 72
+    #: Below this fraction of the strip inside the frame the tail is not judged
+    #: (the sperm then cannot be all-four-normal).
+    min_in_frame_fraction: float = 0.7
+
+    @model_validator(mode="after")
+    def _square_pixels(self) -> TailCropConfig:
+        h, w = self.output_size
+        if h < 8 or w < 8:
+            raise ValueError(f"crop.tail.output_size too small: {self.output_size}")
+        if abs(self.length_um / self.width_um - w / h) > 0.01 * (w / h):
+            raise ValueError(
+                f"crop.tail: length_um/width_um ({self.length_um}/{self.width_um}) must "
+                f"equal output w/h ({w}/{h}) so pixels stay square"
+            )
+        if not 0.0 <= self.search_min_um < self.search_max_um:
+            raise ValueError("crop.tail: need 0 <= search_min_um < search_max_um")
+        return self
+
+
 class CropConfig(_Base):
-    #: Padding as a fraction of the box's larger side.
+    #: Side of a square crop window in micrometres, centred on the head. When
+    #: set, every crop covers the same physical area, so head size is kept
+    #: (needs optical calibration). When ``None``, the legacy box-relative
+    #: padding below is used, which scales every head to fill the crop and
+    #: makes macro-/microcephalic heads indistinguishable from normal ones.
+    window_um: float | None = None
+    #: Padding as a fraction of the box's larger side (box-relative mode only).
     padding_fraction: float = 0.35
     #: Absolute minimum padding in pixels.
     min_padding_px: float = 4.0
@@ -623,6 +696,8 @@ class CropConfig(_Base):
     #: Fraction of the crop's border that must be free of the object for the
     #: tail to be judged complete.
     tail_margin_fraction: float = 0.06
+    #: Geometry of the tail strip used when ``morphology.tail_weights`` is set.
+    tail: TailCropConfig = Field(default_factory=TailCropConfig)
 
 
 class MorphologyConfig(_Base):
@@ -630,6 +705,10 @@ class MorphologyConfig(_Base):
         "mobilenetv3_small"
     )
     weights: Path | None = None
+    #: Optional separate tail model, run on ``crop.tail`` strips. When set, its
+    #: tail result replaces the main model's (whose head-centred crop shows
+    #: little of the tail); the main model still judges head/acrosome/vacuole.
+    tail_weights: Path | None = None
     backend: BackendConfig = Field(default_factory=BackendConfig)
     input_size: tuple[int, int] = (128, 128)
     #: Per-aspect decision thresholds on ``P(normal)``, calibrated

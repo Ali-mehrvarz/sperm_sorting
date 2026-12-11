@@ -1,0 +1,762 @@
+{
+  "args": {
+    "amp": false,
+    "augment": true,
+    "batch_size": 4,
+    "block": "basic",
+    "blocks_per_stage": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "clip_grad_norm": 5.0,
+    "config_path": null,
+    "data_root": "/tmp/claude-1000/s/160167874484/scratchpad/visem_conv",
+    "deterministic": true,
+    "device": "auto",
+    "epochs": 15,
+    "fpn_channels": 32,
+    "frame_height": 256,
+    "frame_width": 320,
+    "frames_per_clip": 12,
+    "head_channels": 32,
+    "lr": 0.000125,
+    "n_clips": 8,
+    "num_workers": 0,
+    "offset_weight": 1.0,
+    "out_dir": "/tmp/claude-1000/s/160167874484/scratchpad/det_p2net",
+    "overrides": [
+      "detection.architecture=p2net"
+    ],
+    "patience": 15,
+    "resume": null,
+    "schedule": "cosine",
+    "seed": 1234,
+    "select_metric": "ap50",
+    "size_weight": 0.1,
+    "source": "visem",
+    "split_fractions": [
+      0.7,
+      0.15,
+      0.15
+    ],
+    "warmup_steps": 500,
+    "weight_decay": 0.0001,
+    "width": 16
+  },
+  "argv": [
+    "training/train_detector.py",
+    "--source",
+    "visem",
+    "--data-root",
+    "/tmp/claude-1000/s/160167874484/scratchpad/visem_conv",
+    "--epochs",
+    "15",
+    "--batch-size",
+    "4",
+    "--out",
+    "/tmp/claude-1000/s/160167874484/scratchpad/det_p2net",
+    "--set",
+    "detection.architecture=p2net",
+    "--no-tensorboard",
+    "--no-plots"
+  ],
+  "artifacts": {
+    "best_checkpoint": "/tmp/claude-1000/s/160167874484/scratchpad/det_p2net/best.pt",
+    "last_checkpoint": "/tmp/claude-1000/s/160167874484/scratchpad/det_p2net/last.pt",
+    "metrics": "/tmp/claude-1000/s/160167874484/scratchpad/det_p2net/metrics.json"
+  },
+  "config": {
+    "acquisition": {
+      "basler": {
+        "acquisition_frame_rate": 160.0,
+        "binning": 1,
+        "chunk_timestamp_parameter": "BslChunkTimestampValue",
+        "chunk_timestamp_selector": "ExposureStart",
+        "enable_chunk_timestamp": true,
+        "exposure_time_us": 200.0,
+        "gain_db": 0.0,
+        "grab_strategy": "OneByOne",
+        "grab_timeout_ms": 1000,
+        "height": 1200,
+        "max_num_buffer": 32,
+        "offset_x": 8,
+        "offset_y": 8,
+        "pixel_format": "Mono8",
+        "serial_number": null,
+        "timestamp_tick_frequency_hz": 1000000000.0,
+        "width": 1920
+      },
+      "kind": "synthetic",
+      "synthetic": {
+        "background_level": 200,
+        "debris_density": 4.0,
+        "defocus_rate": 0.15,
+        "density": 5.0,
+        "flow_vx_px_s": 9600.0,
+        "flow_vy_px_s": 0.0,
+        "fps": 160.0,
+        "height": 1200,
+        "n_frames": 800,
+        "noise_sigma": 4.0,
+        "normal_morphology_rate": 0.55,
+        "progressive_rate": 0.6,
+        "seed": 1234,
+        "um_per_px": 0.0345,
+        "width": 1920
+      },
+      "video": {
+        "fallback_fps": 160.0,
+        "loop": false,
+        "path": null,
+        "realtime": false,
+        "start_frame": 0
+      }
+    },
+    "actuation": {
+      "acknowledgement_timeout_ms": 20.0,
+      "gpio_active_high": true,
+      "gpio_chip": "/dev/gpiochip0",
+      "gpio_pin": null,
+      "kind": "mock",
+      "off_command": "FIELD_OFF\n",
+      "on_command": "FIELD_ON\n",
+      "require_acknowledgement": true,
+      "safe_state": "FIELD_OFF",
+      "serial_baudrate": 115200,
+      "serial_port": null,
+      "serial_timeout_s": 0.05
+    },
+    "best_frame": {
+      "max_overlap_iou": 0.35,
+      "min_quality_score": 0.2,
+      "min_visible_fraction": 0.85,
+      "require_frame_quality_pass": true,
+      "top_k_frames": 1,
+      "w_detector_score": 0.05,
+      "w_exposure": 0.1,
+      "w_focus": 0.25,
+      "w_local_contrast": 0.1,
+      "w_motion_blur": 0.2,
+      "w_overlap": 0.15,
+      "w_track_confidence": 0.05,
+      "w_truncation": 0.1
+    },
+    "calibration": {
+      "directory": "models/calibration",
+      "optical": {
+        "calibrated": false,
+        "calibration_id": "",
+        "max_nominal_discrepancy": 1.5,
+        "optics": {
+          "coupler_magnification": 1.0,
+          "field_number_mm": 22.0,
+          "numerical_aperture": 1.25,
+          "objective_magnification": 100.0,
+          "pixel_pitch_um": 3.45,
+          "wavelength_nm": 550.0
+        },
+        "relative_uncertainty": null,
+        "um_per_px": null
+      }
+    },
+    "crop": {
+      "letterbox_value": 0,
+      "min_padding_px": 4.0,
+      "normalize": "minmax",
+      "output_size": [
+        128,
+        128
+      ],
+      "padding_fraction": 0.35,
+      "preserve_aspect_ratio": true,
+      "tail_margin_fraction": 0.06
+    },
+    "decision": {
+      "minimum_trackable_sperm": 20,
+      "threshold": 0.6
+    },
+    "detection": {
+      "architecture": "p2net",
+      "backend": {
+        "device": "cpu",
+        "fp16": false,
+        "kind": "torch",
+        "num_threads": null,
+        "onnx_providers": [
+          "CPUExecutionProvider"
+        ],
+        "trt_workspace_mb": 1024
+      },
+      "class_names": [
+        "sperm"
+      ],
+      "input_size": null,
+      "max_box_size_px": 4096.0,
+      "max_detections": 512,
+      "min_box_size_px": 3.0,
+      "nms_iou_threshold": 0.5,
+      "oracle_box_jitter_px": 0.0,
+      "oracle_false_positive_rate": 0.0,
+      "oracle_miss_rate": 0.0,
+      "score_threshold": 0.3,
+      "tiling": {
+        "enabled": false,
+        "max_latency_ms": 8.0,
+        "overlap": 96,
+        "tile_size": 640
+      },
+      "weights": null
+    },
+    "monitoring": {
+      "audit_dir": "runs",
+      "audit_track_points": false,
+      "audit_tracks": true,
+      "frame_timeout_s": 2.0,
+      "json_logs": false,
+      "log_level": "INFO",
+      "metrics_interval_s": 1.0,
+      "queue_high_water": 0.8
+    },
+    "morphology": {
+      "backbone": "mobilenetv3_small",
+      "backend": {
+        "device": "cpu",
+        "fp16": false,
+        "kind": "torch",
+        "num_threads": null,
+        "onnx_providers": [
+          "CPUExecutionProvider"
+        ],
+        "trt_workspace_mb": 1024
+      },
+      "batch_size": 16,
+      "deadline_ms": 250.0,
+      "input_size": [
+        128,
+        128
+      ],
+      "model_id": "unset",
+      "temperatures": {
+        "acrosome": 1.0,
+        "head": 1.0,
+        "tail": 1.0,
+        "vacuole": 1.0
+      },
+      "thresholds": {
+        "acrosome": 0.5,
+        "head": 0.5,
+        "tail": 0.5,
+        "vacuole": 0.5
+      },
+      "weights": null,
+      "weights_provenance": "unset"
+    },
+    "motion": {
+      "flow_correction": {
+        "fixed_vx_px_s": null,
+        "fixed_vy_px_s": null,
+        "flow_map_path": null,
+        "mode": "robust_estimate",
+        "robust_min_tracks": 8,
+        "robust_quantile": 0.25,
+        "robust_smoothing": 0.15
+      },
+      "min_fps_for_alh_bcf": 50.0,
+      "min_points_for_alh_bcf": 15,
+      "min_points_for_kinematics": 5,
+      "noise_floor_px_s": 1.5,
+      "savgol_polyorder": 2,
+      "smoothing": "moving_average",
+      "thresholds": {
+        "immotile_vcl_um_s": 2.0,
+        "min_lin_for_progressive": 0.35,
+        "profile_version": "who6-2021-s2.4.6.1-v1",
+        "rapid_progressive_vsl_um_s": 25.0,
+        "sample_temperature_c": 37.0,
+        "slow_progressive_vsl_um_s": 5.0,
+        "temperature_tolerance_c": 0.5
+      },
+      "vap_window_max_frames": 51,
+      "vap_window_min_frames": 3,
+      "vap_window_ms": 100.0
+    },
+    "preprocess": {
+      "background_subtraction": false,
+      "background_window": 64,
+      "clahe_clip_limit": 2.0,
+      "clahe_tile_grid": 8,
+      "invert": false,
+      "normalize": "none",
+      "roi": null
+    },
+    "quality_gate": {
+      "degraded_focus_score": 20.0,
+      "degraded_frames_feed_tracking": true,
+      "enabled": true,
+      "max_mean_intensity": 0.95,
+      "max_saturated_fraction": 0.05,
+      "max_underexposed_fraction": 0.3,
+      "min_contrast": 0.01,
+      "min_focus_score": 8.0,
+      "min_mean_intensity": 0.05
+    },
+    "run": {
+      "deterministic": true,
+      "max_duration_s": null,
+      "max_frames": null,
+      "mode": "synthetic",
+      "name": "default",
+      "seed": 1234
+    },
+    "runtime": {
+      "backpressure": "drop_oldest",
+      "inference_threads": 0,
+      "poll_interval_s": 0.05,
+      "queue_size": 8,
+      "shutdown_grace_s": 5.0
+    },
+    "scheduling": {
+      "calibrated": false,
+      "calibration_id": "",
+      "drop_if_late_by_ms": 50.0,
+      "field_fall_time_ms": 0.0,
+      "field_rise_time_ms": 0.0,
+      "late_tolerance_ms": 5.0,
+      "post_activation_margin_ms": 0.0,
+      "pre_activation_margin_ms": 0.0,
+      "pulse_duration_ms": null,
+      "require_calibration_to_actuate": true,
+      "transport_delay_ms": 0.0,
+      "transport_delay_std_ms": 0.0,
+      "watchdog_timeout_ms": 500.0
+    },
+    "shots": {
+      "flush_on_shutdown": true,
+      "gate": {
+        "axis": "x",
+        "direction": 1,
+        "min_axis_displacement_px": 5.0,
+        "position_fraction": 0.85
+      },
+      "maximum_shot_duration_seconds": 1.0,
+      "maximum_trackable_sperm": 30,
+      "minimum_trackable_sperm": 20,
+      "target_trackable_sperm": 25
+    },
+    "track_quality": {
+      "max_interpolated_fraction": 0.5,
+      "min_duration_s": 0.05,
+      "min_mean_score": 0.25,
+      "min_observed_points": 6
+    },
+    "tracking": {
+      "algorithm": "bytetrack",
+      "botsort_use_cmc": false,
+      "botsort_use_reid": false,
+      "high_score_threshold": 0.55,
+      "kalman_std_position": 0.05,
+      "kalman_std_velocity": 0.008,
+      "low_score_threshold": 0.15,
+      "match_iou_threshold": 0.2,
+      "max_age": 30,
+      "min_hits": 3,
+      "ocsort_delta_t": 3,
+      "ocsort_use_byte": true,
+      "reuse_track_ids": false,
+      "second_match_iou_threshold": 0.35
+    }
+  },
+  "config_summary": {
+    "decision_threshold": 0.6,
+    "detector": "p2net",
+    "flow_correction": "robust_estimate",
+    "minimum_trackable": 20,
+    "mode": "synthetic",
+    "morphology_backbone": "mobilenetv3_small",
+    "morphology_model_id": "unset",
+    "motility_profile": "who6-2021-s2.4.6.1-v1",
+    "optically_calibrated": false,
+    "run_name": "default",
+    "scheduling_calibrated": false,
+    "seed": 1234,
+    "source": "synthetic",
+    "tracker": "bytetrack",
+    "weights_provenance": "unset"
+  },
+  "dataset": {
+    "leakage_check": {
+      "checker": "training.common.detection_data.assert_no_video_leakage",
+      "counts": {
+        "test": 1,
+        "train": 6,
+        "valid": 1
+      },
+      "passed": true,
+      "splits": {
+        "test": [
+          "2"
+        ],
+        "train": [
+          "0",
+          "1",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "valid": [
+          "3"
+        ]
+      }
+    },
+    "licence": "see the VISEM-Tracking dataset's own licence and citation terms (Thambawita et al., 'VISEM-Tracking: a human spermatozoa tracking dataset', Scientific Data 2023); the adapter reports the authoritative string when it exposes one",
+    "name": "visem_tracking",
+    "root": "/tmp/claude-1000/s/160167874484/scratchpad/visem_conv",
+    "source": "datasets.adapters.visem_tracking",
+    "split_unit": "video",
+    "splits": {
+      "test": 180,
+      "train": 1080,
+      "valid": 180
+    },
+    "video_splits": {
+      "test": [
+        "2"
+      ],
+      "train": [
+        "5",
+        "6",
+        "7",
+        "0",
+        "4",
+        "1"
+      ],
+      "valid": [
+        "3"
+      ]
+    }
+  },
+  "determinism": {
+    "cublas_workspace_config": ":4096:8",
+    "cudnn_benchmark": false,
+    "cudnn_deterministic": true,
+    "deterministic_requested": true,
+    "numpy_legacy": true,
+    "python_random": true,
+    "pythonhashseed_env": "<unset>",
+    "seed": 1234,
+    "torch": "2.13.0+cpu",
+    "torch_cuda_manual_seed_all": "no cuda device",
+    "torch_deterministic_algorithms": "true (warn_only)",
+    "torch_manual_seed": true
+  },
+  "duration_s": 1126.807,
+  "failure": "",
+  "finished_utc": "2026-12-10T00:24:04+00:00",
+  "git": {
+    "branch": "main",
+    "commit": "91da64a0cb064b7a37c6b3a5226bdb011d1a9914",
+    "commit_short": "91da64a0cb06",
+    "describe": "91da64a",
+    "dirty": false,
+    "repo_root": "/home/hannan/Documents/worklogs/sperm_sorting"
+  },
+  "hardware": {
+    "cpu_count": 12,
+    "cuda_available": false,
+    "device": "cpu",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "python": "3.13.5",
+    "torch": "2.13.0+cpu",
+    "torch_threads": 6,
+    "type": "cpu"
+  },
+  "metrics": {
+    "best_epoch": 7,
+    "best_metric": 0.9577600581520964,
+    "final_validation": {
+      "ap50": 0.9486632523015087,
+      "ap75": 0.4382030631342998,
+      "ap_definition": "COCO-style: global score ranking, per-frame greedy IoU matching with ground truth consumed on match, 101-point recall grid with a precision envelope. pycocotools is not used.",
+      "ap_per_iou": {
+        "0.50": {
+          "ap": 0.9486632523015087,
+          "final_precision": 0.994098712446352,
+          "final_recall": 0.9507439712673166,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.5,
+          "n_false_positive": 11,
+          "n_predictions": 1864,
+          "n_true_positive": 1853,
+          "n_truth": 1949
+        },
+        "0.55": {
+          "ap": 0.9322773914860137,
+          "final_precision": 0.9833690987124464,
+          "final_recall": 0.9404822986146741,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.55,
+          "n_false_positive": 31,
+          "n_predictions": 1864,
+          "n_true_positive": 1833,
+          "n_truth": 1949
+        },
+        "0.60": {
+          "ap": 0.8960280542556406,
+          "final_precision": 0.9640557939914163,
+          "final_recall": 0.9220112878399179,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.6,
+          "n_false_positive": 67,
+          "n_predictions": 1864,
+          "n_true_positive": 1797,
+          "n_truth": 1949
+        },
+        "0.65": {
+          "ap": 0.8380710919640282,
+          "final_precision": 0.9329399141630901,
+          "final_recall": 0.892252437147255,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.65,
+          "n_false_positive": 125,
+          "n_predictions": 1864,
+          "n_true_positive": 1739,
+          "n_truth": 1949
+        },
+        "0.70": {
+          "ap": 0.6990433380455112,
+          "final_precision": 0.8487124463519313,
+          "final_recall": 0.8116983068240123,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.7,
+          "n_false_positive": 282,
+          "n_predictions": 1864,
+          "n_true_positive": 1582,
+          "n_truth": 1949
+        },
+        "0.75": {
+          "ap": 0.4382030631342998,
+          "final_precision": 0.6668454935622318,
+          "final_recall": 0.637762955361724,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.75,
+          "n_false_positive": 621,
+          "n_predictions": 1864,
+          "n_true_positive": 1243,
+          "n_truth": 1949
+        },
+        "0.80": {
+          "ap": 0.1710871796481449,
+          "final_precision": 0.4125536480686695,
+          "final_recall": 0.39456131349409956,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.8,
+          "n_false_positive": 1095,
+          "n_predictions": 1864,
+          "n_true_positive": 769,
+          "n_truth": 1949
+        },
+        "0.85": {
+          "ap": 0.033214351292755497,
+          "final_precision": 0.1781115879828326,
+          "final_recall": 0.17034376603386353,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.85,
+          "n_false_positive": 1532,
+          "n_predictions": 1864,
+          "n_true_positive": 332,
+          "n_truth": 1949
+        },
+        "0.90": {
+          "ap": 0.0016629188454017868,
+          "final_precision": 0.03540772532188841,
+          "final_recall": 0.03386351975371986,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.9,
+          "n_false_positive": 1798,
+          "n_predictions": 1864,
+          "n_true_positive": 66,
+          "n_truth": 1949
+        },
+        "0.95": {
+          "ap": 6.306363120388472e-05,
+          "final_precision": 0.001609442060085837,
+          "final_recall": 0.0015392508978963571,
+          "interpolation": "COCO 101-point recall grid with a precision envelope",
+          "iou_threshold": 0.95,
+          "n_false_positive": 1861,
+          "n_predictions": 1864,
+          "n_true_positive": 3,
+          "n_truth": 1949
+        }
+      },
+      "counting": {
+        "frames_exact": 107,
+        "max_absolute_error": 3.0,
+        "mean_absolute_error": 0.4722222222222222,
+        "mean_absolute_percentage_error": 0.043888888888888894,
+        "mean_predicted_count": 10.355555555555556,
+        "mean_signed_error": -0.4722222222222222,
+        "mean_true_count": 10.827777777777778,
+        "n_frames": 180,
+        "note": "mean_signed_error is the one that matters: the shot denominator is a count, so a systematic offset biases every accept ratio the same way",
+        "rmse": 0.7852812659593165
+      },
+      "debris": {
+        "available": false,
+        "n_debris_annotations": 0,
+        "reason": "the ground truth contains no non-sperm annotations, so a debris false positive cannot be distinguished from a background one. Reporting 0.0 here would be a claim rather than a measurement."
+      },
+      "map50_95": 0.49583137046045095,
+      "operating_point": {
+        "f1": 0.971938106477839,
+        "fn": 96,
+        "fp": 11,
+        "iou_threshold": 0.5,
+        "precision": 0.994098712446352,
+        "recall": 0.9507439712673166,
+        "score_threshold": 0.3,
+        "tp": 1853
+      },
+      "small_objects": {
+        "n_large": 0,
+        "n_small": 1949,
+        "note": "recall_small is the number the architecture choice has to justify; aggregate recall can be carried by a few large clumps",
+        "recall_large": null,
+        "recall_small": 0.9507439712673166,
+        "small_area_definition": "COCO's 32x32 convention; a threshold, not a measurement",
+        "small_area_px": 1024.0
+      }
+    }
+  },
+  "model": {
+    "arch_kwargs": {
+      "block": "basic",
+      "blocks_per_stage": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "fpn_channels": 32,
+      "head_channels": 32,
+      "in_channels": 1,
+      "num_classes": 1,
+      "num_stages": 4,
+      "width": 16
+    },
+    "architecture": "p2net",
+    "in_channels": 1,
+    "n_parameters": 364245,
+    "num_classes": 1,
+    "size_divisor": 32,
+    "stride": 4
+  },
+  "notes": [],
+  "packages": {
+    "PIL": "12.2.0",
+    "cv2": "5.0.0",
+    "matplotlib": "3.11.1",
+    "numpy": "2.4.4",
+    "pydantic": "2.13.4",
+    "python": "3.13.5",
+    "scipy": "1.18.0",
+    "sklearn": "1.9.0",
+    "sperm_sorting": "0.1.0",
+    "tensorboard": "2.21.0",
+    "torch": "2.13.0+cpu",
+    "torchvision": "0.28.0+cpu",
+    "training_harness": "1.0.0",
+    "yaml": "6.0.3"
+  },
+  "schema_version": "1",
+  "script": "train_detector",
+  "started_utc": "2026-12-10T00:05:17+00:00",
+  "status": "completed",
+  "training": {
+    "amp": {
+      "device_type": "cpu",
+      "dtype": null,
+      "enabled": false,
+      "grad_scaler": false,
+      "reason": "not requested",
+      "requested": false
+    },
+    "augmentation": {
+      "brightness": 0.12,
+      "contrast": 0.1,
+      "enabled": true,
+      "excluded": [
+        "colour_jitter (monochrome Mono8 sensor)",
+        "scale_augmentation (object scale distribution is a point)",
+        "mosaic/copy-paste (fabricates densities the optics cannot produce)"
+      ],
+      "flip_horizontal_p": 0.5,
+      "flip_vertical_p": 0.5,
+      "max_rotation_deg": 10.0,
+      "min_box_side_px": 2.0
+    },
+    "batch_size": 4,
+    "clip_grad_norm": 5.0,
+    "early_stop": {
+      "best": 0.9577600581520964,
+      "best_epoch": 7,
+      "epochs_without_improvement": 8,
+      "min_delta": 0.0,
+      "mode": "max",
+      "patience": 15,
+      "reason": "",
+      "stopped_early": false
+    },
+    "epochs_completed": 15,
+    "epochs_requested": 15,
+    "frame_geometry_note": "frames are padded to size_divisor with their own median, never resized: a sperm head is a handful of pixels and resizing either destroys it or fabricates scale variation",
+    "frames_resized": false,
+    "global_steps": 4050,
+    "lr": 0.000125,
+    "offset_weight": 1.0,
+    "optimizer": "AdamW",
+    "schedule": "cosine",
+    "select_metric": "ap50",
+    "size_weight": 0.1,
+    "steps_per_epoch": 270,
+    "tensorboard": {
+      "dropped_nonfinite": 0,
+      "enabled": false,
+      "log_dir": "/tmp/claude-1000/s/160167874484/scratchpad/det_p2net/tensorboard",
+      "unavailable_reason": "disabled by the caller"
+    },
+    "total_steps": 4050,
+    "video_leakage_check": {
+      "checker": "training.common.detection_data.assert_no_video_leakage",
+      "counts": {
+        "test": 1,
+        "train": 6,
+        "valid": 1
+      },
+      "passed": true,
+      "splits": {
+        "test": [
+          "2"
+        ],
+        "train": [
+          "0",
+          "1",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "valid": [
+          "3"
+        ]
+      }
+    },
+    "wall_clock_s": 1120.997,
+    "warmup_steps": 500,
+    "weights_provenance": "public-research-baseline"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "ap50": 0.6708393783720741,
+  "ap75": 0.08134619133185426,
+  "ap_definition": "COCO-style: global score ranking, per-frame greedy IoU matching with ground truth consumed on match, 101-point recall grid with a precision envelope. pycocotools is not used.",
+  "ap_per_iou": {
+    "0.50": {
+      "ap": 0.6708393783720741,
+      "final_precision": 0.6785283474065139,
+      "final_recall": 0.6953028430160693,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.5,
+      "n_false_positive": 533,
+      "n_predictions": 1658,
+      "n_true_positive": 1125,
+      "n_truth": 1618
+    },
+    "0.55": {
+      "ap": 0.6284807513141704,
+      "final_precision": 0.6501809408926418,
+      "final_recall": 0.6662546353522868,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.55,
+      "n_false_positive": 580,
+      "n_predictions": 1658,
+      "n_true_positive": 1078,
+      "n_truth": 1618
+    },
+    "0.60": {
+      "ap": 0.5515668522614541,
+      "final_precision": 0.5965018094089264,
+      "final_recall": 0.6112484548825711,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.6,
+      "n_false_positive": 669,
+      "n_predictions": 1658,
+      "n_true_positive": 989,
+      "n_truth": 1618
+    },
+    "0.65": {
+      "ap": 0.39456381612699815,
+      "final_precision": 0.49215922798552475,
+      "final_recall": 0.5043263288009888,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.65,
+      "n_false_positive": 842,
+      "n_predictions": 1658,
+      "n_true_positive": 816,
+      "n_truth": 1618
+    },
+    "0.70": {
+      "ap": 0.2019605307674579,
+      "final_precision": 0.3347406513872135,
+      "final_recall": 0.3430160692212608,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.7,
+      "n_false_positive": 1103,
+      "n_predictions": 1658,
+      "n_true_positive": 555,
+      "n_truth": 1618
+    },
+    "0.75": {
+      "ap": 0.08134619133185426,
+      "final_precision": 0.19240048250904704,
+      "final_recall": 0.19715698393077874,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.75,
+      "n_false_positive": 1339,
+      "n_predictions": 1658,
+      "n_true_positive": 319,
+      "n_truth": 1618
+    },
+    "0.80": {
+      "ap": 0.03286018131166458,
+      "final_precision": 0.09529553679131483,
+      "final_recall": 0.09765142150803462,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.8,
+      "n_false_positive": 1500,
+      "n_predictions": 1658,
+      "n_true_positive": 158,
+      "n_truth": 1618
+    },
+    "0.85": {
+      "ap": 0.0074200139021995725,
+      "final_precision": 0.0367913148371532,
+      "final_recall": 0.0377008652657602,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.85,
+      "n_false_positive": 1597,
+      "n_predictions": 1658,
+      "n_true_positive": 61,
+      "n_truth": 1618
+    },
+    "0.90": {
+      "ap": 0.0005604334018307492,
+      "final_precision": 0.007840772014475271,
+      "final_recall": 0.008034610630407911,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.9,
+      "n_false_positive": 1645,
+      "n_predictions": 1658,
+      "n_true_positive": 13,
+      "n_truth": 1618
+    },
+    "0.95": {
+      "ap": 1.669644198821231e-05,
+      "final_precision": 0.0006031363088057901,
+      "final_recall": 0.0006180469715698393,
+      "interpolation": "COCO 101-point recall grid with a precision envelope",
+      "iou_threshold": 0.95,
+      "n_false_positive": 1657,
+      "n_predictions": 1658,
+      "n_true_positive": 1,
+      "n_truth": 1618
+    }
+  },
+  "counting": {
+    "frames_exact": 41,
+    "max_absolute_error": 4.0,
+    "mean_absolute_error": 1.1555555555555554,
+    "mean_absolute_percentage_error": 0.1294598765432099,
+    "mean_predicted_count": 9.21111111111111,
+    "mean_signed_error": 0.2222222222222222,
+    "mean_true_count": 8.988888888888889,
+    "n_frames": 180,
+    "note": "mean_signed_error is the one that matters: the shot denominator is a count, so a systematic offset biases every accept ratio the same way",
+    "rmse": 1.4529663145135578
+  },
+  "debris": {
+    "available": false,
+    "n_debris_annotations": 0,
+    "reason": "the ground truth contains no non-sperm annotations, so a debris false positive cannot be distinguished from a background one. Reporting 0.0 here would be a claim rather than a measurement."
+  },
+  "latency": {
+    "max_ms": 98.10344099241775,
+    "mean_ms": 35.324620039399534,
+    "min_ms": 20.137922998401336,
+    "n": 180,
+    "note": "measured on the machine named in experiment.json['hardware']; a latency figure is a property of that machine, not of the model",
+    "p50_ms": 29.72986850363668,
+    "p90_ms": 60.04584929760313,
+    "p95_ms": 67.79157009586925,
+    "p99_ms": 91.59481091017373
+  },
+  "map50_95": 0.2569614845231692,
+  "n_frames": 180,
+  "operating_point": {
+    "f1": 0.6868131868131869,
+    "fn": 493,
+    "fp": 533,
+    "iou_threshold": 0.5,
+    "precision": 0.6785283474065139,
+    "recall": 0.6953028430160693,
+    "score_threshold": 0.3,
+    "tp": 1125
+  },
+  "peak_memory": {
+    "cuda_peak_allocated_mb": null,
+    "cuda_peak_note": "not a CUDA device; the allocator peak does not apply",
+    "host_peak_rss_mb": 863.7
+  },
+  "small_objects": {
+    "n_large": 0,
+    "n_small": 1618,
+    "note": "recall_small is the number the architecture choice has to justify; aggregate recall can be carried by a few large clumps",
+    "recall_large": NaN,
+    "recall_small": 0.6953028430160693,
+    "small_area_definition": "COCO's 32x32 convention; a threshold, not a measurement",
+    "small_area_px": 1024.0
+  }
+}

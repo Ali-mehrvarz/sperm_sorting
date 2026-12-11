@@ -46,7 +46,7 @@ import cv2
 import numpy as np
 
 from ..config import CropConfig
-from ..errors import SpermSortingError
+from ..errors import CalibrationError, SpermSortingError
 from ..preprocessing.preprocessor import ensure_mono2d, to_uint8, to_unit_float
 from ..quality.frame_score import padded_box, visible_fraction_of
 from ..quality.selector import CandidateFrame
@@ -54,7 +54,7 @@ from ..schemas.detection import BoundingBox, Detection
 from ..schemas.frame import FramePacket
 from ..schemas.track import CropRecord, TrackRecord
 
-__all__ = ["CropExtractor", "CropIdentityError"]
+__all__ = ["CropExtractor", "CropIdentityError", "crop_signature"]
 
 #: Standardised values are clipped here. Letterbox fill is a constant far from
 #: the object's intensity distribution, so without a clip a large border could
@@ -85,6 +85,23 @@ class CropIdentityError(SpermSortingError):
     """
 
 
+def crop_signature(cfg: CropConfig) -> dict[str, Any]:
+    """The crop settings that change what pixels the model sees.
+
+    Stored with a model trained on crops cut by this module and compared at
+    pipeline start-up, so a model is never served crops of a different scale.
+    """
+    return {
+        "window_um": cfg.window_um,
+        "padding_fraction": float(cfg.padding_fraction),
+        "min_padding_px": float(cfg.min_padding_px),
+        "output_size": [int(v) for v in cfg.output_size],
+        "preserve_aspect_ratio": bool(cfg.preserve_aspect_ratio),
+        "letterbox_value": int(cfg.letterbox_value),
+        "normalize": str(cfg.normalize),
+    }
+
+
 class CropExtractor:
     """Cuts, pads, letterboxes and normalises one morphology crop.
 
@@ -97,9 +114,9 @@ class CropExtractor:
         needed here.
     """
 
-    __slots__ = ("cfg",)
+    __slots__ = ("cfg", "um_per_px")
 
-    def __init__(self, cfg: CropConfig) -> None:
+    def __init__(self, cfg: CropConfig, um_per_px: float | None = None) -> None:
         out_h, out_w = cfg.output_size
         if out_h < 1 or out_w < 1:
             raise ValueError(f"crop.output_size must be positive, got {cfg.output_size}")
@@ -108,7 +125,32 @@ class CropExtractor:
                 "crop.tail_margin_fraction must lie in [0, 0.5), got "
                 f"{cfg.tail_margin_fraction}"
             )
+        if cfg.window_um is not None and cfg.window_um <= 0:
+            raise ValueError(f"crop.window_um must be positive, got {cfg.window_um}")
         self.cfg = cfg
+        #: Optical calibration, needed only when ``cfg.window_um`` is set.
+        self.um_per_px = um_per_px
+
+    def crop_region(self, box: BoundingBox, um_per_px: float | None = None) -> BoundingBox:
+        """The region that will be cut for ``box``.
+
+        With ``crop.window_um`` set, a square of that physical size centred on
+        the box, so every crop has the same micrometres per output pixel and
+        head *size* (macro-/microcephaly) survives into the model input.
+        Otherwise the legacy box-relative padding, which rescales every head to
+        fill the crop and therefore erases absolute size.
+        """
+        if self.cfg.window_um is None:
+            return padded_box(box, self.cfg.padding_fraction, self.cfg.min_padding_px)
+        scale = um_per_px if um_per_px is not None else self.um_per_px
+        if scale is None or scale <= 0:
+            raise CalibrationError(
+                "crop.window_um is set but no optical calibration (um_per_px) was "
+                "given, so the physical crop window cannot be converted to pixels"
+            )
+        half = 0.5 * self.cfg.window_um / scale
+        cx, cy = 0.5 * (box.x1 + box.x2), 0.5 * (box.y1 + box.y2)
+        return BoundingBox(cx - half, cy - half, cx + half, cy + half)
 
     # ------------------------------------------------------------------ api
 
@@ -156,9 +198,7 @@ class CropExtractor:
         image = ensure_mono2d(frame.image)
         height, width = image.shape
 
-        padded = padded_box(
-            candidate.box, self.cfg.padding_fraction, self.cfg.min_padding_px
-        )
+        padded = self.crop_region(candidate.box)
         visible_fraction = visible_fraction_of(padded, width, height)
         canvas, truncated = self._cut(image, padded, width, height)
 
@@ -199,9 +239,26 @@ class CropExtractor:
             )
         return crop, record
 
+    def crop_box(
+        self, image: np.ndarray, box: BoundingBox, um_per_px: float | None = None
+    ) -> np.ndarray:
+        """Crop one box exactly as :meth:`extract` does, without a track.
+
+        Padding, out-of-frame fill, letterboxing and normalisation are the
+        same code path, so a training set built with this method sees the
+        same pixels the morphology model will see at run time.
+        """
+        image = ensure_mono2d(image)
+        height, width = image.shape
+        padded = self.crop_region(box, um_per_px)
+        canvas, _ = self._cut(image, padded, width, height)
+        crop, content = self._resize_letterbox(canvas)
+        return self._normalize(crop, content)
+
     def describe(self) -> dict[str, Any]:
         """Metadata for the audit-log header."""
         return {
+            "window_um": self.cfg.window_um,
             "padding_fraction": self.cfg.padding_fraction,
             "min_padding_px": self.cfg.min_padding_px,
             "output_size": list(self.cfg.output_size),
