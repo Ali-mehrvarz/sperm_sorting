@@ -1,7 +1,7 @@
 # models/
 
 Trained weights, exported graphs and calibration artefacts. Weights are
-git-ignored (see `.gitignore`); the one exception is listed below and was
+git-ignored (see `.gitignore`); the exceptions are listed below and were
 force-added.
 
 ## Committed: `morphology/spermfactory_window9_mobilenetv3.*`
@@ -22,6 +22,23 @@ images.
 
 ```
 -s morphology.weights=models/morphology/spermfactory_window9_mobilenetv3.pt
+```
+
+## Committed: `morphology/spermfactory_tail_mobilenetv3.*`
+
+Separate tail model, run on a 64 x 32 um strip cut along the tail
+(`crop.tail`; the tail direction is estimated from the image). Only its
+`tail` output is used: it replaces the main model's tail result. Same four
+companion files as above; the calibration records the strip settings.
+Trained on the same 1,366 synthetic stills (`--source spermfactory_tail
+--select-aspect tail`). Held-out test (181 stills with a known tail label):
+tail ROC-AUC 0.98, sensitivity 0.87, specificity 0.98 (the main model's own
+tail output: 0.57). Broken tails are still mostly missed (3/10). Synthetic
+only.
+
+```
+-s morphology.weights=models/morphology/spermfactory_window9_mobilenetv3.pt \
+-s morphology.tail_weights=models/morphology/spermfactory_tail_mobilenetv3.pt
 ```
 
 ## Layout
